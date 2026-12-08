@@ -133,6 +133,9 @@ describe('Phase 6 Security: CSRF Origin & Transactional Faculty Isolation', () =
         auditLog: {
           create: jest.fn().mockResolvedValue({ id: 'aud-1' }),
         },
+        outboxEvent: {
+          create: jest.fn().mockResolvedValue({ id: 'out-1' }),
+        },
       };
 
       const prisma = {

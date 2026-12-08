@@ -33,9 +33,17 @@ Executed [smoke-load.js](file:///C:/Users/LOQ/.gemini/antigravity/scratch/projec
 - **Errors:** `0` (`60/60` HTTP `200 OK`)
 
 ## 6. Observability & Alerting Targets
-- Structured JSON logs via `nestjs-pino` (with `req.headers.cookie` and `req.body.password` redacted).
-- Recommended production alerts:
+- **Structured JSON Logs & Metrics:** `nestjs-pino` structured JSON logs (redacting cookies & passwords) plus Prometheus `/api/metrics` (`erp_http_requests_total`, `erp_http_request_duration_seconds`) scraped internally via [prometheus.yml](file:///C:/Users/LOQ/.gemini/antigravity/scratch/project_erp_s/monitoring/prometheus.yml) and blocked publicly at Nginx (`403`).
+- **Recommended Production Alerts:**
   - `/api/health` returning non-200 for > 30s
   - 5xx error rate > 1% over 5 minutes
   - Spike in `401`/`403` responses or `AUTH_LOGIN_FAILED` audit events (credential stuffing / probing)
   - PostgreSQL connection pool wait timeouts or Redis memory saturation
+
+## 7. Phase 8B–8G Implementation & Acceptance Summary
+- **8B (Distributed API):** Redis-backed `IdentityThrottlerGuard` (`user:<userId>` / `ip:<ip>`), dedicated `migrator` stage + slim `runner` image (`USER node`, no `npm`/`prisma` CLI), `replicas: 3` + Nginx Docker DNS load balancing.
+- **8C (Database Scaling):** `pgbouncer` (`POOL_MODE: transaction`, `?pgbouncer=true`) in [docker-compose.prod.yml](file:///C:/Users/LOQ/.gemini/antigravity/scratch/project_erp_s/docker-compose.prod.yml) and `StudentProfile(section)` / `AuditLog(createdAt)` indexes (`20261208133004_add_scaling_indexes`).
+- **8D (Redis Caching):** Fault-tolerant `CacheService` caching section timetables (`300s`) and calendar (`600s`) with deterministic invalidation on `AdminService.upsertTimetableSlot`.
+- **8E (Async Processing):** `OutboxEvent` model (`20261208145237_add_outbox_events`), atomic outbox writes inside faculty/admin transactions, standalone BullMQ `worker` service (`worker.main.ts`).
+- **8F (Observability & Perf):** Prometheus `/api/metrics`, `prometheus` + `grafana` monitoring profile, and multi-workload [perf-suite.js](file:///C:/Users/LOQ/.gemini/antigravity/scratch/project_erp_s/backend/test/load/perf-suite.js).
+- **8G (Acceptance):** `23/23` unit tests, `9/9` E2E security tests, `nest build`, `vite build`, production Docker image builds, and live backup/restore drill (`college_erp_20261208_202633.dump`, `38,528` bytes) verified.

@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { ClassType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { CacheService } from '../redis/cache.service';
 
 const STANDARD_PERIODS = [
   { number: 1, time: '08.50-09.40' },
@@ -23,7 +24,10 @@ const CLASS_TYPE_LABELS: Record<ClassType, string> = {
 
 @Injectable()
 export class StudentService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
   async getDashboardForUser(userId: string) {
     const profile = await this.prisma.studentProfile.findUnique({
@@ -46,34 +50,42 @@ export class StudentService {
       throw new NotFoundException('Student profile not found');
     }
 
-    const slots = await this.prisma.timetableSlot.findMany({
-      where: { section: profile.section },
-      include: { subject: true },
-      orderBy: [{ dayOfWeek: 'asc' }, { periodNumber: 'asc' }],
-    });
+    const scheduleByDay = await this.cache.getOrSet(
+      `erp:cache:timetable:${profile.section}`,
+      300,
+      async () => {
+        const slots = await this.prisma.timetableSlot.findMany({
+          where: { section: profile.section },
+          include: { subject: true },
+          orderBy: [{ dayOfWeek: 'asc' }, { periodNumber: 'asc' }],
+        });
 
-    const scheduleByDay: Record<string, unknown[]> = {
-      Monday: [],
-      Tuesday: [],
-      Wednesday: [],
-      Thursday: [],
-      Friday: [],
-    };
+        const grouped: Record<string, unknown[]> = {
+          Monday: [],
+          Tuesday: [],
+          Wednesday: [],
+          Thursday: [],
+          Friday: [],
+        };
 
-    for (const slot of slots) {
-      if (!scheduleByDay[slot.dayOfWeek]) {
-        scheduleByDay[slot.dayOfWeek] = [];
-      }
-      scheduleByDay[slot.dayOfWeek].push({
-        period: slot.periodNumber,
-        time: slot.timeRange,
-        code: slot.subject.code,
-        subject: slot.subject.name,
-        faculty: slot.facultyName,
-        room: slot.room,
-        type: CLASS_TYPE_LABELS[slot.type],
-      });
-    }
+        for (const slot of slots) {
+          if (!grouped[slot.dayOfWeek]) {
+            grouped[slot.dayOfWeek] = [];
+          }
+          grouped[slot.dayOfWeek].push({
+            period: slot.periodNumber,
+            time: slot.timeRange,
+            code: slot.subject.code,
+            subject: slot.subject.name,
+            faculty: slot.facultyName,
+            room: slot.room,
+            type: CLASS_TYPE_LABELS[slot.type],
+          });
+        }
+
+        return grouped;
+      },
+    );
 
     const attendanceSubjects = profile.attendanceRecords.map((rec) => {
       const percentage =
@@ -210,9 +222,11 @@ export class StudentService {
   }
 
   async getCalendarEvents() {
-    const events = await this.prisma.academicEvent.findMany({
-      orderBy: { eventDate: 'asc' },
-    });
+    const events = await this.cache.getOrSet('erp:cache:calendar', 600, () =>
+      this.prisma.academicEvent.findMany({
+        orderBy: { eventDate: 'asc' },
+      }),
+    );
 
     return { events };
   }

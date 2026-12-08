@@ -1,0 +1,117 @@
+const BASE_URL = process.env.LOAD_BASE_URL || 'http://localhost:5000/api';
+const MODE = process.env.PERF_MODE || 'baseline';
+
+const PROFILES = {
+  baseline: { concurrency: 8, durationMs: 5000 },
+  load: { concurrency: 25, durationMs: 10000 },
+  stress: { concurrency: 60, durationMs: 10000 },
+  spike: { concurrency: 80, durationMs: 5000 },
+  soak: { concurrency: 15, durationMs: 60000 },
+};
+
+async function login(email, password) {
+  const res = await fetch(`${BASE_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) {
+    throw new Error(`Login failed for ${email}: HTTP ${res.status}`);
+  }
+  return res.headers.get('set-cookie').split(';')[0];
+}
+
+function summarize(name, latencies, statuses, durationMs) {
+  latencies.sort((a, b) => a - b);
+  const total = latencies.length;
+  const p50 = latencies[Math.floor(total * 0.5)] || 0;
+  const p95 = latencies[Math.floor(total * 0.95)] || 0;
+  const p99 = latencies[Math.floor(total * 0.99)] || 0;
+  const errors5xx = Object.entries(statuses)
+    .filter(([code]) => Number(code) >= 500)
+    .reduce((sum, [, c]) => sum + c, 0);
+
+  return {
+    workload: name,
+    totalRequests: total,
+    throughputRps: Number((total / (durationMs / 1000)).toFixed(1)),
+    p50Ms: Number(p50.toFixed(2)),
+    p95Ms: Number(p95.toFixed(2)),
+    p99Ms: Number(p99.toFixed(2)),
+    error5xxPct: Number(((errors5xx / Math.max(total, 1)) * 100).toFixed(3)),
+    statuses,
+  };
+}
+
+async function runWorkload(name, concurrency, durationMs, taskFn) {
+  const latencies = [];
+  const statuses = {};
+  const endTime = Date.now() + durationMs;
+  const start = performance.now();
+
+  async function worker() {
+    while (Date.now() < endTime) {
+      const t0 = performance.now();
+      const status = await taskFn();
+      latencies.push(performance.now() - t0);
+      statuses[status] = (statuses[status] || 0) + 1;
+    }
+  }
+
+  await Promise.all(Array.from({ length: concurrency }, () => worker()));
+  return summarize(name, latencies, statuses, performance.now() - start);
+}
+
+async function main() {
+  const profile = PROFILES[MODE] || PROFILES.baseline;
+  const studentCookie = await login('student@abes.ac.in', 'CollegeERP@2026');
+  const facultyCookie = await login('faculty@abes.ac.in', 'CollegeERP@2026');
+
+  const readReport = await runWorkload(
+    'cached_student_reads',
+    profile.concurrency,
+    profile.durationMs,
+    async () => {
+      const res = await fetch(`${BASE_URL}/student/dashboard`, {
+        headers: { Cookie: studentCookie },
+      });
+      await res.arrayBuffer();
+      return res.status;
+    },
+  );
+
+  const writeReport = await runWorkload(
+    'transactional_attendance_writes',
+    Math.max(2, Math.floor(profile.concurrency / 4)),
+    Math.min(profile.durationMs, 3000),
+    async () => {
+      const res = await fetch(`${BASE_URL}/faculty/attendance`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Cookie: facultyCookie,
+        },
+        body: JSON.stringify({
+          studentRollNumber: '2025CSE001',
+          subjectCode: '25CS301',
+          total: 30,
+          present: 26,
+          absent: 4,
+        }),
+      });
+      await res.arrayBuffer();
+      return res.status;
+    },
+  );
+
+  console.log(JSON.stringify({ mode: MODE, profile, results: [readReport, writeReport] }, null, 2));
+
+  if (readReport.error5xxPct > 0.1 || writeReport.error5xxPct > 0.1) {
+    process.exitCode = 1;
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

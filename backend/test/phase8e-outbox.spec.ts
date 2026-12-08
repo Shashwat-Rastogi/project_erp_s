@@ -1,0 +1,97 @@
+import { OutboxStatus } from '@prisma/client';
+import { FacultyService } from '../src/faculty/faculty.service';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { OutboxRelayService } from '../src/worker/outbox-relay.service';
+
+describe('Phase 8E: Transactional Outbox & BullMQ Relay', () => {
+  it('FacultyService.updateAttendance writes AttendanceSummary, AuditLog, and OutboxEvent atomically', async () => {
+    const txMock = {
+      attendanceSummary: {
+        findUnique: jest.fn().mockResolvedValue(null),
+        upsert: jest.fn().mockResolvedValue({
+          id: 'att-9',
+          total: 20,
+          present: 19,
+          absent: 1,
+          verified: true,
+        }),
+      },
+      auditLog: { create: jest.fn().mockResolvedValue({ id: 'aud-9' }) },
+      outboxEvent: { create: jest.fn().mockResolvedValue({ id: 'out-9' }) },
+    };
+
+    const prisma = {
+      studentProfile: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: 'stu-1',
+          rollNumber: '2025CSE001',
+          section: 'CSE-XX',
+        }),
+      },
+      facultyProfile: { findUnique: jest.fn().mockResolvedValue({ id: 'fac-1' }) },
+      subject: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'sub-1', code: '25CS301' }),
+      },
+      facultyAssignment: {
+        findUnique: jest.fn().mockResolvedValue({ id: 'assign-1' }),
+      },
+      $transaction: jest
+        .fn()
+        .mockImplementation(async (cb: (tx: typeof txMock) => unknown) =>
+          cb(txMock),
+        ),
+    } as unknown as PrismaService;
+
+    const service = new FacultyService(prisma);
+    await service.updateAttendance('fac-user-1', {
+      studentRollNumber: '2025CSE001',
+      subjectCode: '25CS301',
+      total: 20,
+      present: 19,
+      absent: 1,
+    });
+
+    expect(txMock.outboxEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          eventType: 'ATTENDANCE_UPDATED',
+        }),
+      }),
+    );
+  });
+
+  it('OutboxRelayService dispatches PENDING events with idempotent jobId and marks DISPATCHED', async () => {
+    const prisma = {
+      outboxEvent: {
+        findMany: jest.fn().mockResolvedValue([
+          {
+            id: 'evt-1',
+            eventType: 'ATTENDANCE_UPDATED',
+            payload: { studentRollNumber: '2025CSE001' },
+            status: OutboxStatus.PENDING,
+            attempts: 0,
+          },
+        ]),
+        update: jest.fn().mockResolvedValue({}),
+      },
+    } as unknown as PrismaService;
+
+    const queue = {
+      add: jest.fn().mockResolvedValue({ id: 'evt-1' }),
+    };
+
+    const relay = new OutboxRelayService(prisma, queue);
+    const count = await relay.relayPendingEvents();
+
+    expect(count).toBe(1);
+    expect(queue.add).toHaveBeenCalledWith(
+      'ATTENDANCE_UPDATED',
+      expect.objectContaining({ outboxId: 'evt-1' }),
+      expect.objectContaining({ jobId: 'evt-1' }),
+    );
+    expect((prisma.outboxEvent.update as jest.Mock)).toHaveBeenCalledWith({
+      where: { id: 'evt-1' },
+      data: { status: OutboxStatus.DISPATCHED },
+    });
+  });
+});

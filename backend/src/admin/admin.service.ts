@@ -1,11 +1,15 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { CacheService } from '../redis/cache.service';
 import { AssignFacultyDto } from './dto/assign-faculty.dto';
 import { UpsertTimetableDto } from './dto/upsert-timetable.dto';
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
+  ) {}
 
   async getAuditLogs(limit = 50) {
     const safeLimit = Math.min(Math.max(limit, 1), 200);
@@ -133,6 +137,21 @@ export class AdminService {
         },
       });
 
+      await tx.outboxEvent.create({
+        data: {
+          eventType: 'TIMETABLE_UPSERTED',
+          payload: {
+            section: dto.section,
+            dayOfWeek: dto.dayOfWeek,
+            periodNumber: dto.periodNumber,
+            subjectCode: subject.code,
+          },
+        },
+      });
+
+      return slot;
+    }).then(async (slot) => {
+      await this.cache.del(`erp:cache:timetable:${dto.section}`);
       return slot;
     });
   }

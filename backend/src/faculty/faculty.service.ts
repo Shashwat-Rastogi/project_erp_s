@@ -207,6 +207,20 @@ export class FacultyService {
         },
       });
 
+      await tx.outboxEvent.create({
+        data: {
+          eventType: 'ATTENDANCE_UPDATED',
+          payload: {
+            studentRollNumber: student.rollNumber,
+            section: student.section,
+            subjectCode: subject.code,
+            total: updated.total,
+            present: updated.present,
+            absent: updated.absent,
+          },
+        },
+      });
+
       return updated;
     });
   }
@@ -285,6 +299,20 @@ export class FacultyService {
             subjectCode: subject.code,
             previousObtained: existingSubjectResult?.obtained ?? null,
             nextObtained: saved.obtained,
+            max: saved.max,
+          },
+        },
+      });
+
+      await tx.outboxEvent.create({
+        data: {
+          eventType: 'MARKS_UPDATED',
+          payload: {
+            studentRollNumber: student.rollNumber,
+            section: student.section,
+            semester: dto.semester,
+            subjectCode: subject.code,
+            obtained: saved.obtained,
             max: saved.max,
           },
         },

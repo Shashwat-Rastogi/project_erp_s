@@ -22,7 +22,7 @@
 
 ### 1.4 Deployment & TLS Security
 - [ ] Terminate HTTPS/TLS at the staging load balancer/reverse proxy in front of Nginx.
-- [ ] Verify `trust proxy = 1` ([app.setup.ts](file:///C:/Users/LOQ/.gemini/antigravity/scratch/project_erp_s/backend/src/app.setup.ts)) preserves `X-Forwarded-Proto: https` so `erp.sid` is issued with `Secure; HttpOnly; SameSite=Lax`.
+- [ ] Verify `trust proxy = 1` ([app.setup.ts](file:///C:/Users/LOQ/.gemini/antigravity/scratch/project_erp_s/backend/src/app.setup.ts)) matches the exact staging proxy topology (`1` is safe only when there is **exactly one** trusted proxy hop; adjust hop count or trusted IP list if using CDN + LB + Nginx) and preserves `X-Forwarded-Proto: https` so `erp.sid` is issued with `Secure; HttpOnly; SameSite=Lax`.
 - [ ] Verify `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `SESSION_SECRET` (>= 32 chars), and `GRAFANA_ADMIN_PASSWORD` are injected via staging secret manager (never committed `.env`).
 - [ ] Confirm `postgres`, `pgbouncer`, `redis`, `backend`, `worker`, and `prometheus` have zero public ports exposed.
 
@@ -39,7 +39,15 @@
 
 ---
 
-## 3. Institutional Production Acceptance Sign-Off
+## 3. Staging Evidence Bundle (For Institutional Review)
+- [ ] Preserve an archived staging evidence bundle (with all secrets redacted) containing:
+  - CI, unit (`23/23`), E2E security (`9/9`), ZAP, and performance test results
+  - Redacted deployment configuration & `prisma migrate deploy` output
+  - Backup/restore verification logs and rollback drill evidence
+
+---
+
+## 4. Institutional Production Acceptance Sign-Off
 - [ ] Security release register reviewed (including open `prisma` CLI transitive findings in [DEPENDENCY-AUDIT.md](file:///C:/Users/LOQ/.gemini/antigravity/scratch/project_erp_s/backend/docs/DEPENDENCY-AUDIT.md)).
 - [ ] Backup RPO/RTO and monitoring alerts approved by operations owner.
 - [ ] Institutional sign-off recorded separately from engineering verification before pointing production DNS/traffic.

@@ -1,8 +1,11 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
+import LoginPage from '../features/auth/LoginPage'
+import ProtectedRoute from '../features/auth/ProtectedRoute'
 import StudentDashboardPage from '../features/student/StudentDashboardPage'
-import StudentSectionPlaceholder from '../features/student/StudentSectionPlaceholder'
 import StudentAttendancePage from '../features/student/pages/StudentAttendancePage'
+import StudentCalendarPage from '../features/student/pages/StudentCalendarPage'
 import StudentClassesPage from '../features/student/pages/StudentClassesPage'
+import StudentProfilePage from '../features/student/pages/StudentProfilePage'
 import StudentDashboardLayout from '../layouts/StudentDashboardLayout'
 
 function NotFoundPage() {
@@ -29,29 +32,21 @@ export default function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="/login" element={<LoginPage />} />
         <Route path="/" element={<Navigate to="/student" replace />} />
-        <Route path="/student" element={<StudentDashboardLayout />}>
+        <Route
+          path="/student"
+          element={
+            <ProtectedRoute allowedRoles={['STUDENT']}>
+              <StudentDashboardLayout />
+            </ProtectedRoute>
+          }
+        >
           <Route index element={<StudentDashboardPage />} />
           <Route path="attendance" element={<StudentAttendancePage />} />
           <Route path="classes" element={<StudentClassesPage />} />
-          <Route
-            path="calendar"
-            element={
-              <StudentSectionPlaceholder
-                title="Calendar"
-                description="Academic calendar and upcoming events will be implemented here."
-              />
-            }
-          />
-          <Route
-            path="profile"
-            element={
-              <StudentSectionPlaceholder
-                title="Profile"
-                description="Student profile details and preferences will be implemented here."
-              />
-            }
-          />
+          <Route path="calendar" element={<StudentCalendarPage />} />
+          <Route path="profile" element={<StudentProfilePage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

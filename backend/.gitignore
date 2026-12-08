@@ -13,6 +13,8 @@ dist/
 logs/
 *.log
 coverage/
+scripts/backups/
+*.dump
 
 # OS & Editor
 .DS_Store

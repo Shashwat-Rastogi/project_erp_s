@@ -26,6 +26,11 @@ export function configureApp(
 
   app.setGlobalPrefix('api');
 
+  if (isProd) {
+    // Required so express-session Secure cookies work behind TLS-terminating proxies.
+    app.getHttpAdapter().getInstance().set('trust proxy', 1);
+  }
+
   app.use(helmet());
   app.use(
     '/api',

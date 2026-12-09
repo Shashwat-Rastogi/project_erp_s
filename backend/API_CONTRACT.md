@@ -170,3 +170,23 @@ All routes are **default-deny** via global `AuthGuard` and `RolesGuard` unless e
 - **Possible Errors:** `400 Bad Request`, `401 Unauthorized`, `403 Forbidden`, `404 Not Found`
 - **Ownership / Audit:** Upserts `TimetableSlot` and writes `ADMIN_TIMETABLE_UPSERT` to `AuditLog` in a transaction.
 
+---
+
+## 15. Portal Capability Matrix & Planned Phase 10B Endpoints
+
+| Portal | Capability | Status | Endpoint | Role & Ownership |
+| :--- | :--- | :--- | :--- | :--- |
+| **Student** | Dashboard, attendance, timetable, marks | Implemented | `GET /api/student/dashboard` | `STUDENT`, session `userId` only |
+| **Student** | Profile | Implemented | `GET /api/student/profile` | `STUDENT`, session `userId` only |
+| **Student** | Academic calendar | Implemented | `GET /api/student/calendar` | `STUDENT` |
+| **Faculty** | Assigned sections & profile | Implemented | `GET /api/faculty/me` | `FACULTY`, session `userId` only |
+| **Faculty** | Assigned section students | Implemented | `GET /api/faculty/students` | `FACULTY` + `FacultyAssignment` check |
+| **Faculty** | Attendance update | Implemented | `PATCH /api/faculty/attendance` | `FACULTY` + `FacultyAssignment` + `AuditLog` |
+| **Faculty** | Marks update | Implemented | `PATCH /api/faculty/marks` | `FACULTY` + `FacultyAssignment` + `AuditLog` |
+| **Faculty** | Faculty timetable | **Planned (Phase 10B)** | `GET /api/faculty/timetable` | `FACULTY`, filtered to assigned sections/subjects only |
+| **Management** | Audit logs | Implemented | `GET /api/admin/audit-logs` | `ADMIN`, read-only |
+| **Management** | Faculty assignments | Implemented | `POST /api/admin/faculty-assignments` | `ADMIN` + `AuditLog` |
+| **Management** | Timetable administration | Implemented | `PUT /api/admin/timetable` | `ADMIN` + `AuditLog` + cache invalidation |
+| **Management** | User provisioning (Student/Faculty) | **Planned (Phase 10B)** | `POST /api/admin/users` | `ADMIN`, Argon2id hash, `AuditLog` (`ADMIN_USER_CREATE`) |
+
+

@@ -61,19 +61,25 @@ describe('Phase 8E: Transactional Outbox & BullMQ Relay', () => {
   });
 
   it('OutboxRelayService dispatches PENDING events with idempotent jobId and marks DISPATCHED', async () => {
-    const prisma = {
+    const txMock = {
+      $queryRaw: jest.fn().mockResolvedValue([
+        {
+          id: 'evt-1',
+          eventType: 'ATTENDANCE_UPDATED',
+          payload: { studentRollNumber: '2025CSE001' },
+          attempts: 0,
+        },
+      ]),
       outboxEvent: {
-        findMany: jest.fn().mockResolvedValue([
-          {
-            id: 'evt-1',
-            eventType: 'ATTENDANCE_UPDATED',
-            payload: { studentRollNumber: '2025CSE001' },
-            status: OutboxStatus.PENDING,
-            attempts: 0,
-          },
-        ]),
         update: jest.fn().mockResolvedValue({}),
       },
+    };
+    const prisma = {
+      $transaction: jest
+        .fn()
+        .mockImplementation(async (cb: (tx: typeof txMock) => unknown) =>
+          cb(txMock),
+        ),
     } as unknown as PrismaService;
 
     const queue = {
@@ -84,14 +90,55 @@ describe('Phase 8E: Transactional Outbox & BullMQ Relay', () => {
     const count = await relay.relayPendingEvents();
 
     expect(count).toBe(1);
+    expect(txMock.$queryRaw).toHaveBeenCalledTimes(1);
     expect(queue.add).toHaveBeenCalledWith(
       'ATTENDANCE_UPDATED',
       expect.objectContaining({ outboxId: 'evt-1' }),
       expect.objectContaining({ jobId: 'evt-1' }),
     );
-    expect((prisma.outboxEvent.update as jest.Mock)).toHaveBeenCalledWith({
+    expect(txMock.outboxEvent.update).toHaveBeenCalledWith({
       where: { id: 'evt-1' },
       data: { status: OutboxStatus.DISPATCHED },
+    });
+  });
+
+  it('OutboxRelayService marks event FAILED after 5 relay failures', async () => {
+    const txMock = {
+      $queryRaw: jest.fn().mockResolvedValue([
+        {
+          id: 'evt-fail',
+          eventType: 'MARKS_UPDATED',
+          payload: { studentRollNumber: '2025CSE001' },
+          attempts: 4,
+        },
+      ]),
+      outboxEvent: {
+        update: jest.fn().mockResolvedValue({}),
+      },
+    };
+    const prisma = {
+      $transaction: jest
+        .fn()
+        .mockImplementation(async (cb: (tx: typeof txMock) => unknown) =>
+          cb(txMock),
+        ),
+    } as unknown as PrismaService;
+
+    const queue = {
+      add: jest.fn().mockRejectedValue(new Error('Redis down')),
+    };
+
+    const relay = new OutboxRelayService(prisma, queue);
+    const count = await relay.relayPendingEvents();
+
+    expect(count).toBe(0);
+    expect(txMock.outboxEvent.update).toHaveBeenCalledWith({
+      where: { id: 'evt-fail' },
+      data: {
+        attempts: 5,
+        lastError: 'Redis down',
+        status: OutboxStatus.FAILED,
+      },
     });
   });
 });

@@ -14,55 +14,68 @@ export class OutboxRelayService {
   ) {}
 
   async relayPendingEvents(batchSize = 25): Promise<number> {
-    const pending = await this.prisma.outboxEvent.findMany({
-      where: { status: OutboxStatus.PENDING },
-      orderBy: { createdAt: 'asc' },
-      take: batchSize,
-    });
+    return this.prisma.$transaction(async (tx) => {
+      // Lock claimed PENDING rows so concurrent relay instances skip them.
+      const pending = await tx.$queryRaw<
+        Array<{
+          id: string;
+          eventType: string;
+          payload: Prisma.JsonValue;
+          attempts: number;
+        }>
+      >`
+        SELECT "id", "eventType", "payload", "attempts"
+        FROM "OutboxEvent"
+        WHERE "status" = 'PENDING'::"OutboxStatus"
+        ORDER BY "createdAt" ASC
+        LIMIT ${batchSize}
+        FOR UPDATE SKIP LOCKED
+      `;
 
-    let dispatched = 0;
+      let dispatched = 0;
 
-    for (const event of pending) {
-      try {
-        await this.queue.add(
-          event.eventType,
-          {
-            outboxId: event.id,
-            eventType: event.eventType,
-            payload: event.payload as Prisma.JsonValue,
-          },
-          {
-            jobId: event.id,
-            attempts: 3,
-            backoff: { type: 'exponential', delay: 2000 },
-            removeOnComplete: 1000,
-            removeOnFail: 5000,
-          },
-        );
+      for (const event of pending) {
+        try {
+          await this.queue.add(
+            event.eventType,
+            {
+              outboxId: event.id,
+              eventType: event.eventType,
+              payload: event.payload,
+            },
+            {
+              jobId: event.id,
+              attempts: 3,
+              backoff: { type: 'exponential', delay: 2000 },
+              removeOnComplete: 1000,
+              removeOnFail: 5000,
+            },
+          );
 
-        await this.prisma.outboxEvent.update({
-          where: { id: event.id },
-          data: { status: OutboxStatus.DISPATCHED },
-        });
-        dispatched += 1;
-      } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
-        const nextAttempts = event.attempts + 1;
-        await this.prisma.outboxEvent.update({
-          where: { id: event.id },
-          data: {
-            attempts: nextAttempts,
-            lastError: message,
-            status:
-              nextAttempts >= 5 ? OutboxStatus.FAILED : OutboxStatus.PENDING,
-          },
-        });
-        this.logger.warn(
-          `Failed to relay OutboxEvent ${event.id}: ${message}`,
-        );
+          await tx.outboxEvent.update({
+            where: { id: event.id },
+            data: { status: OutboxStatus.DISPATCHED },
+          });
+          dispatched += 1;
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          const nextAttempts = event.attempts + 1;
+          await tx.outboxEvent.update({
+            where: { id: event.id },
+            data: {
+              attempts: nextAttempts,
+              lastError: message,
+              status:
+                nextAttempts >= 5 ? OutboxStatus.FAILED : OutboxStatus.PENDING,
+            },
+          });
+          this.logger.warn(
+            `Failed to relay OutboxEvent ${event.id}: ${message}`,
+          );
+        }
       }
-    }
 
-    return dispatched;
+      return dispatched;
+    });
   }
 }

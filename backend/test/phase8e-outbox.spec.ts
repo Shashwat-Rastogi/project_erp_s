@@ -170,11 +170,13 @@ describe('Phase 8E: Transactional Outbox & BullMQ Relay', () => {
     expect(queue.add).toHaveBeenCalledTimes(1);
   });
 
-  it('OutboxRelayService.recoverStaleDispatched resets DISPATCHED events missing from BullMQ', async () => {
+  it('OutboxRelayService.recoverStaleDispatched skips waiting/active/delayed jobs and reclaims missing or failed jobs', async () => {
     const txMock = {
       $queryRaw: jest.fn().mockResolvedValue([
         { id: 'evt-lost', attempts: 1 },
         { id: 'evt-active', attempts: 0 },
+        { id: 'evt-delayed', attempts: 0 },
+        { id: 'evt-failed', attempts: 2 },
       ]),
       outboxEvent: { update: jest.fn().mockResolvedValue({}) },
     };
@@ -187,20 +189,32 @@ describe('Phase 8E: Transactional Outbox & BullMQ Relay', () => {
     } as unknown as PrismaService;
     const queue = {
       add: jest.fn(),
-      getJob: jest.fn().mockImplementation(async (id: string) =>
-        id === 'evt-active' ? ({ id } as never) : undefined,
-      ),
+      getJob: jest.fn().mockImplementation(async (id: string) => {
+        if (id === 'evt-active') return { id, getState: async () => 'active' } as never;
+        if (id === 'evt-delayed') return { id, getState: async () => 'delayed' } as never;
+        if (id === 'evt-failed') return { id, getState: async () => 'failed' } as never;
+        return undefined;
+      }),
     };
 
     const relay = new OutboxRelayService(prisma, queue);
     const recovered = await relay.recoverStaleDispatched(60_000, 10);
 
-    expect(recovered).toBe(1);
+    expect(recovered).toBe(2);
     expect(txMock.outboxEvent.update).toHaveBeenCalledWith({
       where: { id: 'evt-lost' },
       data: {
         attempts: 2,
         lastError: 'BullMQ job missing during stale DISPATCHED recovery',
+        status: OutboxStatus.PENDING,
+      },
+    });
+    expect(txMock.outboxEvent.update).toHaveBeenCalledWith({
+      where: { id: 'evt-failed' },
+      data: {
+        attempts: 3,
+        lastError:
+          'BullMQ job in terminal/unacked state (failed) during stale DISPATCHED recovery',
         status: OutboxStatus.PENDING,
       },
     });

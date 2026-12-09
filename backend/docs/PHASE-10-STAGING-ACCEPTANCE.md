@@ -15,6 +15,7 @@
 - [x] Test concurrent `OutboxRelayService` execution (e.g., `FOR UPDATE SKIP LOCKED` or atomic claim if running multiple relay instances) to ensure zero duplicate job dispatches. *(Implemented `FOR UPDATE SKIP LOCKED` in `outbox-relay.service.ts`; verified 2 concurrent relays dispatched `10` unique events with `0` duplicates)*
 - [x] Simulate worker crash *after* side-effect execution and *before* job ACK; verify retry does not duplicate side effects. *(Verified idempotent `PROCESSED` completion on retry)*
 - [x] Verify exponential backoff retries and `FAILED` dead-letter state after 5 failed relay attempts. *(Verified `24/24` unit tests + live DB transition to `FAILED` at `attempts = 5`)*
+- [ ] *(Explicit review item for future downstream consumers)* Verify any real business side effects (notifications, emails, external syncs) are independently idempotent by `outboxId` or execute inside the same DB transaction as the `PROCESSED` acknowledgement.
 
 ### 1.3 Redis Outage Cache Consistency & User-Facing Behavior
 - [x] Document expected degraded behavior during total Redis outage: authenticated API routes fail closed (`500` via `express-session` store error) rather than bypassing auth; `/api/health` recovers to `200` automatically once Redis returns. *(Verified `/api/health` and `/api/student/dashboard` → `500` during outage, recovering to `200` on reconnect)*

@@ -128,7 +128,18 @@ export class OutboxRelayService {
       let recovered = 0;
       for (const event of stale) {
         const job = await getJob(event.id);
-        if (job) {
+        const state =
+          job && typeof job.getState === 'function'
+            ? await job.getState()
+            : null;
+        if (
+          job &&
+          (state === 'waiting' ||
+            state === 'active' ||
+            state === 'delayed' ||
+            state === 'prioritized' ||
+            state === 'waiting-children')
+        ) {
           continue;
         }
 
@@ -137,7 +148,9 @@ export class OutboxRelayService {
           where: { id: event.id },
           data: {
             attempts: nextAttempts,
-            lastError: 'BullMQ job missing during stale DISPATCHED recovery',
+            lastError: job
+              ? `BullMQ job in terminal/unacked state (${String(state)}) during stale DISPATCHED recovery`
+              : 'BullMQ job missing during stale DISPATCHED recovery',
             status:
               nextAttempts >= 5 ? OutboxStatus.FAILED : OutboxStatus.PENDING,
           },

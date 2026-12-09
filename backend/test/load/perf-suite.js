@@ -1,5 +1,14 @@
 const BASE_URL = process.env.LOAD_BASE_URL || 'http://localhost:5000/api';
 const MODE = process.env.PERF_MODE || 'baseline';
+const LOAD_ORIGIN = process.env.LOAD_ORIGIN;
+const LOAD_FORWARDED_PROTO = process.env.LOAD_FORWARDED_PROTO;
+
+function buildHeaders(extra = {}) {
+  const headers = { ...extra };
+  if (LOAD_ORIGIN) headers.Origin = LOAD_ORIGIN;
+  if (LOAD_FORWARDED_PROTO) headers['X-Forwarded-Proto'] = LOAD_FORWARDED_PROTO;
+  return headers;
+}
 
 const PROFILES = {
   baseline: { concurrency: 8, durationMs: 5000 },
@@ -12,13 +21,17 @@ const PROFILES = {
 async function login(email, password) {
   const res = await fetch(`${BASE_URL}/auth/login`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: buildHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ email, password }),
   });
   if (!res.ok) {
     throw new Error(`Login failed for ${email}: HTTP ${res.status}`);
   }
-  return res.headers.get('set-cookie').split(';')[0];
+  const setCookie = res.headers.get('set-cookie');
+  if (!setCookie) {
+    throw new Error(`No set-cookie returned for ${email} (check TLS/X-Forwarded-Proto)`);
+  }
+  return setCookie.split(';')[0];
 }
 
 function summarize(name, latencies, statuses, durationMs) {
@@ -87,10 +100,10 @@ async function main() {
     async () => {
       const res = await fetch(`${BASE_URL}/faculty/attendance`, {
         method: 'PATCH',
-        headers: {
+        headers: buildHeaders({
           'Content-Type': 'application/json',
           Cookie: facultyCookie,
-        },
+        }),
         body: JSON.stringify({
           studentRollNumber: '2025CSE001',
           subjectCode: '25CS301',

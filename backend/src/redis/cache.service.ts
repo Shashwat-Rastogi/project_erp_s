@@ -102,6 +102,7 @@ export class CacheService {
 
   async del(key: string): Promise<void> {
     this.keyGeneration.set(key, (this.keyGeneration.get(key) ?? 0) + 1);
+    this.inflightLoads.delete(key);
     try {
       await this.redis.del(key);
     } catch (err) {
@@ -118,6 +119,7 @@ export class CacheService {
    */
   async flushCachePrefix(pattern = 'erp:cache:*'): Promise<number> {
     this.cacheGeneration += 1;
+    this.inflightLoads.clear();
     let cursor = '0';
     let deleted = 0;
     try {

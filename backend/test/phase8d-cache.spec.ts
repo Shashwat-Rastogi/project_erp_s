@@ -138,4 +138,41 @@ describe('Phase 8D: Redis Shared Caching & Invalidation', () => {
     expect(r2).toEqual({ fresh: true });
     expect(loader).toHaveBeenCalledTimes(1);
   });
+
+  it('skips stale cache write across concurrent flushCachePrefix() and allows fresh post-flush write', async () => {
+    const redis = {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue('OK'),
+      scan: jest.fn().mockResolvedValue(['0', ['erp:cache:timetable:CSE-XX']]),
+      unlink: jest.fn().mockResolvedValue(1),
+    } as unknown as Redis;
+
+    const cache = new CacheService(redis);
+    let resolveStale!: (v: unknown) => void;
+    const staleLoader = jest.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveStale = resolve;
+        }),
+    );
+
+    const staleRead = cache.getOrSet('erp:cache:timetable:CSE-XX', 300, staleLoader);
+    await Promise.resolve();
+    await cache.flushCachePrefix('erp:cache:*');
+
+    const freshRead = cache.getOrSet('erp:cache:timetable:CSE-XX', 300, async () => ({
+      version: 2,
+    }));
+    resolveStale({ version: 1 });
+
+    expect(await staleRead).toEqual({ version: 1 });
+    expect(await freshRead).toEqual({ version: 2 });
+    expect(redis.set).toHaveBeenCalledTimes(1);
+    expect(redis.set).toHaveBeenCalledWith(
+      'erp:cache:timetable:CSE-XX',
+      JSON.stringify({ version: 2 }),
+      'EX',
+      300,
+    );
+  });
 });

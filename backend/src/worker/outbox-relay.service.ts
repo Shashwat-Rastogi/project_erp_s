@@ -143,6 +143,12 @@ export class OutboxRelayService {
           continue;
         }
 
+        // Remove terminal/unacked BullMQ job (e.g. completed/failed) so re-dispatch
+        // with jobId = event.id is not deduplicated as a no-op.
+        if (job && typeof job.remove === 'function') {
+          await job.remove();
+        }
+
         const nextAttempts = event.attempts + 1;
         await tx.outboxEvent.update({
           where: { id: event.id },

@@ -187,12 +187,15 @@ describe('Phase 8E: Transactional Outbox & BullMQ Relay', () => {
           cb(txMock),
         ),
     } as unknown as PrismaService;
+    const removeMock = jest.fn().mockResolvedValue(undefined);
     const queue = {
       add: jest.fn(),
       getJob: jest.fn().mockImplementation(async (id: string) => {
         if (id === 'evt-active') return { id, getState: async () => 'active' } as never;
         if (id === 'evt-delayed') return { id, getState: async () => 'delayed' } as never;
-        if (id === 'evt-failed') return { id, getState: async () => 'failed' } as never;
+        if (id === 'evt-failed') {
+          return { id, getState: async () => 'completed', remove: removeMock } as never;
+        }
         return undefined;
       }),
     };
@@ -201,6 +204,7 @@ describe('Phase 8E: Transactional Outbox & BullMQ Relay', () => {
     const recovered = await relay.recoverStaleDispatched(60_000, 10);
 
     expect(recovered).toBe(2);
+    expect(removeMock).toHaveBeenCalledTimes(1);
     expect(txMock.outboxEvent.update).toHaveBeenCalledWith({
       where: { id: 'evt-lost' },
       data: {
@@ -214,7 +218,7 @@ describe('Phase 8E: Transactional Outbox & BullMQ Relay', () => {
       data: {
         attempts: 3,
         lastError:
-          'BullMQ job in terminal/unacked state (failed) during stale DISPATCHED recovery',
+          'BullMQ job in terminal/unacked state (completed) during stale DISPATCHED recovery',
         status: OutboxStatus.PENDING,
       },
     });

@@ -34,12 +34,23 @@ async function login(email, password) {
   return setCookie.split(';')[0];
 }
 
-function summarize(name, latencies, statuses, durationMs) {
-  latencies.sort((a, b) => a - b);
+function percentiles(values) {
+  if (!values.length) return { p50Ms: 0, p95Ms: 0, p99Ms: 0 };
+  const sorted = [...values].sort((a, b) => a - b);
+  return {
+    p50Ms: Number((sorted[Math.floor(sorted.length * 0.5)] || 0).toFixed(2)),
+    p95Ms: Number((sorted[Math.floor(sorted.length * 0.95)] || 0).toFixed(2)),
+    p99Ms: Number((sorted[Math.floor(sorted.length * 0.99)] || 0).toFixed(2)),
+  };
+}
+
+function summarize(name, latencies, successLatencies, statuses, durationMs) {
   const total = latencies.length;
-  const p50 = latencies[Math.floor(total * 0.5)] || 0;
-  const p95 = latencies[Math.floor(total * 0.95)] || 0;
-  const p99 = latencies[Math.floor(total * 0.99)] || 0;
+  const seconds = Math.max(durationMs / 1000, 0.001);
+  const successCount = Object.entries(statuses)
+    .filter(([code]) => Number(code) >= 200 && Number(code) < 300)
+    .reduce((sum, [, c]) => sum + c, 0);
+  const throttledCount = statuses['429'] || 0;
   const errors5xx = Object.entries(statuses)
     .filter(([code]) => Number(code) >= 500)
     .reduce((sum, [, c]) => sum + c, 0);
@@ -47,10 +58,13 @@ function summarize(name, latencies, statuses, durationMs) {
   return {
     workload: name,
     totalRequests: total,
-    throughputRps: Number((total / (durationMs / 1000)).toFixed(1)),
-    p50Ms: Number(p50.toFixed(2)),
-    p95Ms: Number(p95.toFixed(2)),
-    p99Ms: Number(p99.toFixed(2)),
+    successfulRequests: successCount,
+    throttledRequests: throttledCount,
+    offeredRps: Number((total / seconds).toFixed(1)),
+    successfulRps: Number((successCount / seconds).toFixed(1)),
+    throttledRps: Number((throttledCount / seconds).toFixed(1)),
+    successLatencyMs: percentiles(successLatencies),
+    overallLatencyMs: percentiles(latencies),
     error5xxPct: Number(((errors5xx / Math.max(total, 1)) * 100).toFixed(3)),
     statuses,
   };
@@ -58,6 +72,7 @@ function summarize(name, latencies, statuses, durationMs) {
 
 async function runWorkload(name, concurrency, durationMs, taskFn) {
   const latencies = [];
+  const successLatencies = [];
   const statuses = {};
   const endTime = Date.now() + durationMs;
   const start = performance.now();
@@ -66,13 +81,17 @@ async function runWorkload(name, concurrency, durationMs, taskFn) {
     while (Date.now() < endTime) {
       const t0 = performance.now();
       const status = await taskFn();
-      latencies.push(performance.now() - t0);
+      const elapsed = performance.now() - t0;
+      latencies.push(elapsed);
+      if (status >= 200 && status < 300) {
+        successLatencies.push(elapsed);
+      }
       statuses[status] = (statuses[status] || 0) + 1;
     }
   }
 
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
-  return summarize(name, latencies, statuses, performance.now() - start);
+  return summarize(name, latencies, successLatencies, statuses, performance.now() - start);
 }
 
 async function main() {

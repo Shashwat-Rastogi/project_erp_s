@@ -26,15 +26,18 @@ async function startWorker() {
       const outboxId = job.data?.outboxId as string | undefined;
       logger.log(`Processing ${job.name} (job=${job.id})`);
 
-      // Idempotent completion: mark OutboxEvent PROCESSED in PostgreSQL.
+      // Database-level idempotent claim: only process if not already PROCESSED.
       if (outboxId) {
-        await prisma.outboxEvent.updateMany({
-          where: { id: outboxId },
+        const claimed = await prisma.outboxEvent.updateMany({
+          where: { id: outboxId, status: { not: OutboxStatus.PROCESSED } },
           data: {
             status: OutboxStatus.PROCESSED,
             processedAt: new Date(),
           },
         });
+        if (claimed.count === 0) {
+          logger.log(`Skipping already-processed OutboxEvent ${outboxId}`);
+        }
       }
     },
     { connection, concurrency: 5 },
@@ -52,11 +55,20 @@ async function startWorker() {
     });
   }, 2000);
 
+  const recoveryInterval = setInterval(() => {
+    void relay.recoverStaleDispatched().catch((err) => {
+      logger.error(
+        `Outbox recovery error: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    });
+  }, 30000);
+
   logger.log('College ERP BullMQ worker + Outbox relay started');
 
   const shutdown = async () => {
     logger.log('Shutting down worker gracefully...');
     clearInterval(interval);
+    clearInterval(recoveryInterval);
     await worker.close();
     await queue.close();
     await connection.quit();

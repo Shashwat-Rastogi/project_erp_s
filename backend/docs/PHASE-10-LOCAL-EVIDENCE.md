@@ -38,11 +38,23 @@
   - `GET http://frontend/api/metrics` → `403`
   - Prometheus target `http://backend:5000/api/metrics` → `up`
 - **Multi-User Load Pool (`60` students + `20` faculty across `baseline`, `load`, `stress`, `spike`, `soak`):**
-  - `baseline` (8 concurrent, 5s): reads `610.8 req/s` (`3058/3058` HTTP `200`, `p95: 19.75ms`, `0%` 5xx); writes `116.5 req/s` (`351/351` HTTP `200`, `p95: 21.09ms`, `0%` 5xx).
-  - `load` (25 concurrent, 8s): reads `2648.5 req/s` (`2942` HTTP `200`, `18257` HTTP `429`, `p95: 25.84ms`, `0%` 5xx); writes `211.8 req/s` (`640/640` HTTP `200`, `p95: 40.22ms`, `0%` 5xx).
-  - `stress` (60 concurrent, 8s): reads `4668.5 req/s` (`p95: 20.21ms`, `0%` 5xx, `429: 37377` after 60-user quota); writes `216.2 req/s` (`660/660` HTTP `200`, `p95: 204.03ms`, `0%` 5xx).
-  - `spike` (80 concurrent, 5s): reads `4684.5 req/s` (`p95: 25.72ms`, `0%` 5xx, `429: 23511`); writes `1376.1 req/s` (`349` HTTP `200`, `3783` HTTP `429`, `p95: 33.89ms`, `0%` 5xx).
-  - `soak` (15 concurrent, 15s): reads `3607.8 req/s` (`p95: 7.3ms`, `0%` 5xx, `429: 54136`); writes `1487 req/s` (`p95: 3.32ms`, `0%` 5xx, `429: 4462`). *(Note: Redis per-user 100 req/min rate limiting worked as designed; a longer 30–60 min staging soak with larger user pools is still recommended.)*
+  *(Separated into **offered load**, **successful `200` throughput**, and **throttled `429` rate**, noting that fast `429` rejections lower aggregate latency when quotas saturate):*
+  - `baseline` (8 concurrent, 5s):
+    - Reads: **offered `610.8 req/s`** | **successful `610.8 req/s`** (`3058/3058` `200`) | throttled `0 req/s` (`0` `429`) | `p95: 19.75ms` | `0%` 5xx
+    - Writes: **offered `116.5 req/s`** | **successful `116.5 req/s`** (`351/351` `200`) | throttled `0 req/s` (`0` `429`) | `p95: 21.09ms` | `0%` 5xx
+  - `load` (25 concurrent, 8s):
+    - Reads: **offered `2648.5 req/s`** | **successful `367.6 req/s`** (`2942` `200`) | throttled `2280.9 req/s` (`18257` `429`) | overall `p95: 25.84ms` | `0%` 5xx
+    - Writes: **offered `211.8 req/s`** | **successful `211.8 req/s`** (`640/640` `200`) | throttled `0 req/s` | `p95: 40.22ms` | `0%` 5xx
+  - `stress` (60 concurrent, 8s):
+    - Reads: **offered `4668.5 req/s`** | **successful `0 req/s`** (60-student 100 req/min quota exhausted by `load`) | throttled `4668.5 req/s` (`37377` `429`) | `0%` 5xx
+    - Writes: **offered `216.2 req/s`** | **successful `216.2 req/s`** (`660/660` `200`) | throttled `0 req/s` | `p95: 204.03ms` | `0%` 5xx
+  - `spike` (80 concurrent, 5s):
+    - Reads: **offered `4684.5 req/s`** | **successful `0 req/s`** (`23511` `429`) | `0%` 5xx
+    - Writes: **offered `1376.1 req/s`** | **successful `116.2 req/s`** (`349` `200`) | throttled `1259.9 req/s` (`3783` `429`) | `0%` 5xx
+  - `soak` (15 concurrent, 15s):
+    - Reads: **offered `3607.8 req/s`** | **successful `0 req/s`** (`54136` `429`) | `0%` 5xx
+    - Writes: **offered `1487.0 req/s`** | **successful `0 req/s`** (`4462` `429`) | `0%` 5xx
+  - *(Note: [perf-suite.js](file:///C:/Users/LOQ/.gemini/antigravity/scratch/project_erp_s/backend/test/load/perf-suite.js) has been updated to report `offeredRps`, `successfulRps`, `throttledRps`, and `successLatencyMs` separately for staging runs with larger multi-user pools.)*
 - **Backup & Restore:**
   - `pg_dump -U erp_user -Fc college_erp` (`70,404` bytes) followed by `pg_restore --clean --if-exists --no-owner` exited `0`; post-restore `SELECT COUNT(*) FROM "User"` = `5`.
 - **Rolling Restart:**

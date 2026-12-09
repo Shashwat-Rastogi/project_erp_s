@@ -6,6 +6,9 @@ import { REDIS_CLIENT } from './redis.constants';
 export class CacheService {
   private readonly logger = new Logger(CacheService.name);
   private hadOutage = false;
+  private cacheGeneration = 0;
+  private readonly keyGeneration = new Map<string, number>();
+  private readonly inflightLoads = new Map<string, Promise<unknown>>();
 
   constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {
     if (typeof this.redis.on === 'function') {
@@ -39,23 +42,66 @@ export class CacheService {
       this.logger.warn(
         `Redis cache read failed for ${key}: ${err instanceof Error ? err.message : String(err)}`,
       );
-      return loader();
+      return this.runSingleflight(key, loader);
     }
 
-    const fresh = await loader();
+    const existing = this.inflightLoads.get(key) as Promise<T> | undefined;
+    if (existing) {
+      return existing;
+    }
+
+    const genAtStart = this.cacheGeneration;
+    const keyGenAtStart = this.keyGeneration.get(key) ?? 0;
+
+    const loadPromise = this.runSingleflight(key, loader).then(async (fresh) => {
+      // Skip cache write if an invalidation or recovery flush happened mid-flight.
+      if (
+        this.cacheGeneration === genAtStart &&
+        (this.keyGeneration.get(key) ?? 0) === keyGenAtStart
+      ) {
+        try {
+          await this.redis.set(key, JSON.stringify(fresh), 'EX', ttlSeconds);
+        } catch (err) {
+          this.hadOutage = true;
+          this.logger.warn(
+            `Redis cache write failed for ${key}: ${err instanceof Error ? err.message : String(err)}`,
+          );
+        }
+      }
+      return fresh;
+    });
+
+    this.inflightLoads.set(key, loadPromise);
     try {
-      await this.redis.set(key, JSON.stringify(fresh), 'EX', ttlSeconds);
-    } catch (err) {
-      this.hadOutage = true;
-      this.logger.warn(
-        `Redis cache write failed for ${key}: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      return await loadPromise;
+    } finally {
+      if (this.inflightLoads.get(key) === loadPromise) {
+        this.inflightLoads.delete(key);
+      }
     }
+  }
 
-    return fresh;
+  private async runSingleflight<T>(
+    key: string,
+    loader: () => Promise<T>,
+  ): Promise<T> {
+    const existing = this.inflightLoads.get(key) as Promise<T> | undefined;
+    if (existing) {
+      return existing;
+    }
+    const promise = loader();
+    this.inflightLoads.set(key, promise);
+    try {
+      return await promise;
+    } finally {
+      if (this.inflightLoads.get(key) === promise) {
+        this.inflightLoads.delete(key);
+      }
+    }
   }
 
   async del(key: string): Promise<void> {
+    this.keyGeneration.set(key, (this.keyGeneration.get(key) ?? 0) + 1);
     try {
       await this.redis.del(key);
     } catch (err) {
@@ -67,10 +113,11 @@ export class CacheService {
   }
 
   /**
-   * Flush cached academic entries on Redis reconnect so mutations made during
-   * an outage never leave stale data in Redis.
+   * Non-blocking flush of cached academic entries on Redis reconnect so mutations
+   * made during an outage never leave stale data in Redis.
    */
   async flushCachePrefix(pattern = 'erp:cache:*'): Promise<number> {
+    this.cacheGeneration += 1;
     let cursor = '0';
     let deleted = 0;
     try {
@@ -84,7 +131,10 @@ export class CacheService {
         );
         cursor = nextCursor;
         if (keys.length > 0) {
-          deleted += await this.redis.del(...keys);
+          deleted +=
+            typeof this.redis.unlink === 'function'
+              ? await this.redis.unlink(...keys)
+              : await this.redis.del(...keys);
         }
       } while (cursor !== '0');
       if (deleted > 0) {

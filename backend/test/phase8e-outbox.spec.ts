@@ -141,4 +141,68 @@ describe('Phase 8E: Transactional Outbox & BullMQ Relay', () => {
       },
     });
   });
+
+  it('OutboxRelayService applies exponential backoff and skips immediate retry', async () => {
+    const txMock = {
+      $queryRaw: jest.fn().mockResolvedValue([
+        {
+          id: 'evt-backoff',
+          eventType: 'ATTENDANCE_UPDATED',
+          payload: {},
+          attempts: 0,
+        },
+      ]),
+      outboxEvent: { update: jest.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      $transaction: jest
+        .fn()
+        .mockImplementation(async (cb: (tx: typeof txMock) => unknown) =>
+          cb(txMock),
+        ),
+    } as unknown as PrismaService;
+    const queue = { add: jest.fn().mockRejectedValue(new Error('Temp error')) };
+
+    const relay = new OutboxRelayService(prisma, queue);
+    await relay.relayPendingEvents();
+    await relay.relayPendingEvents();
+
+    expect(queue.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('OutboxRelayService.recoverStaleDispatched resets DISPATCHED events missing from BullMQ', async () => {
+    const txMock = {
+      $queryRaw: jest.fn().mockResolvedValue([
+        { id: 'evt-lost', attempts: 1 },
+        { id: 'evt-active', attempts: 0 },
+      ]),
+      outboxEvent: { update: jest.fn().mockResolvedValue({}) },
+    };
+    const prisma = {
+      $transaction: jest
+        .fn()
+        .mockImplementation(async (cb: (tx: typeof txMock) => unknown) =>
+          cb(txMock),
+        ),
+    } as unknown as PrismaService;
+    const queue = {
+      add: jest.fn(),
+      getJob: jest.fn().mockImplementation(async (id: string) =>
+        id === 'evt-active' ? ({ id } as never) : undefined,
+      ),
+    };
+
+    const relay = new OutboxRelayService(prisma, queue);
+    const recovered = await relay.recoverStaleDispatched(60_000, 10);
+
+    expect(recovered).toBe(1);
+    expect(txMock.outboxEvent.update).toHaveBeenCalledWith({
+      where: { id: 'evt-lost' },
+      data: {
+        attempts: 2,
+        lastError: 'BullMQ job missing during stale DISPATCHED recovery',
+        status: OutboxStatus.PENDING,
+      },
+    });
+  });
 });

@@ -93,4 +93,49 @@ describe('Phase 8D: Redis Shared Caching & Invalidation', () => {
 
     expect(cache.del).toHaveBeenCalledWith('erp:cache:timetable:CSE-XX');
   });
+
+  it('skips stale cache write if del() invalidates the key while loader is in flight', async () => {
+    const redis = {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue('OK'),
+      del: jest.fn().mockResolvedValue(1),
+    } as unknown as Redis;
+
+    const cache = new CacheService(redis);
+    let resolveLoader!: (v: unknown) => void;
+    const loader = jest.fn().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveLoader = resolve;
+        }),
+    );
+
+    const pendingRead = cache.getOrSet('erp:cache:timetable:CSE-XX', 300, loader);
+    await Promise.resolve();
+    await cache.del('erp:cache:timetable:CSE-XX');
+    resolveLoader({ stale: true });
+
+    const result = await pendingRead;
+    expect(result).toEqual({ stale: true });
+    expect(redis.set).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates concurrent cache misses with singleflight loader execution', async () => {
+    const redis = {
+      get: jest.fn().mockResolvedValue(null),
+      set: jest.fn().mockResolvedValue('OK'),
+    } as unknown as Redis;
+
+    const cache = new CacheService(redis);
+    const loader = jest.fn().mockResolvedValue({ fresh: true });
+
+    const [r1, r2] = await Promise.all([
+      cache.getOrSet('erp:cache:calendar', 600, loader),
+      cache.getOrSet('erp:cache:calendar', 600, loader),
+    ]);
+
+    expect(r1).toEqual({ fresh: true });
+    expect(r2).toEqual({ fresh: true });
+    expect(loader).toHaveBeenCalledTimes(1);
+  });
 });

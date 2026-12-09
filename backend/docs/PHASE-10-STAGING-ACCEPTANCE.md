@@ -29,7 +29,7 @@
 ---
 
 ## 2. Staging Deployment Sequence
-- [ ] Push reviewed commits (`09aa178`, `ae5b20b`, and this checklist) to `origin/main` and verify GitHub Actions **CI** + **Security Scans** pass.
+- [x] Push reviewed commits (`09aa178`, `ae5b20b`, and this checklist) to `origin/main` and verify GitHub Actions **CI** + **Security Scans** pass. *(Verified both **CI** `#6` and **Security Scans** `#6` passed on `d2bacc2`)*
 - [ ] Provision isolated staging environment (synthetic/disposable data only).
 - [x] Run `docker compose -f docker-compose.prod.yml up -d` so `migrate` executes `npx prisma migrate deploy` once before `backend` replicas and `worker` start. *(Verified locally on `college_erp_val`)*
 - [x] Run smoke checks (`GET /api/health` → `200`, `GET /api/metrics` via public edge → `403`, internal Prometheus scrape → `up`). *(Verified locally on `college_erp_val`)*

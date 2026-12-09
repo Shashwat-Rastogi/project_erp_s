@@ -5,9 +5,13 @@
 
 ---
 
-## 1. Test & Build Results
+## 1. Test, Build & CI Results
 - **Backend Unit Tests (`npm test`):** `6/6` suites passed, `24/24` tests passed (`0` failures).
-- **TypeScript Build (`npm run build`):** `nest build` exited `0`.
+- **Backend Security E2E (`npm run test:security`):** `1/1` suite passed, `9/9` tests passed (`erp.security.e2e-spec.ts`).
+- **Frontend Lint & Build (`npm run lint && npm run build`):** `eslint .` exited `0`, `vite build` succeeded.
+- **GitHub Actions (`d2bacc2` on `main`):**
+  - **CI (`#6`):** Passed (`49s`) — Backend Build, Unit & Security E2E Tests + Frontend Lint & Production Build.
+  - **Security Scans (`#6`):** Passed (`31s`) — Gitleaks Secret Scan + npm Dependency Audit + Trivy Filesystem & Config Scan.
 
 ---
 
@@ -33,9 +37,12 @@
   - `GET http://frontend/api/health` → `200 {"status":"ok","database":"up","redis":"up"}`
   - `GET http://frontend/api/metrics` → `403`
   - Prometheus target `http://backend:5000/api/metrics` → `up`
-- **Performance Suite ([perf-suite.js](file:///C:/Users/LOQ/.gemini/antigravity/scratch/project_erp_s/backend/test/load/perf-suite.js)):**
-  - `baseline` (8 concurrent, 5s): `cached_student_reads` `1802.6 req/s` (`p50: 3.79ms`, `p95: 8.42ms`, `p99: 16.19ms`, `0%` 5xx; `200: 100`, `429: 8916`); `transactional_attendance_writes` `711.5 req/s` (`p50: 1.94ms`, `p95: 5.34ms`, `p99: 18.44ms`, `0%` 5xx; `200: 100`, `429: 2035`).
-  - `load` (25 concurrent, 10s, single-account throttle window already saturated from baseline): `cached_student_reads` `3693.8 req/s` (`p95: 11.75ms`, `0%` 5xx, `429: 36953`); `transactional_attendance_writes` `2055.6 req/s` (`p95: 5.04ms`, `0%` 5xx, `429: 6170`). *(Note: Multi-user test pools are required on staging for unthrottled `load`/`stress`/`spike`/`soak` throughput.)*
+- **Multi-User Load Pool (`60` students + `20` faculty across `baseline`, `load`, `stress`, `spike`, `soak`):**
+  - `baseline` (8 concurrent, 5s): reads `610.8 req/s` (`3058/3058` HTTP `200`, `p95: 19.75ms`, `0%` 5xx); writes `116.5 req/s` (`351/351` HTTP `200`, `p95: 21.09ms`, `0%` 5xx).
+  - `load` (25 concurrent, 8s): reads `2648.5 req/s` (`2942` HTTP `200`, `18257` HTTP `429`, `p95: 25.84ms`, `0%` 5xx); writes `211.8 req/s` (`640/640` HTTP `200`, `p95: 40.22ms`, `0%` 5xx).
+  - `stress` (60 concurrent, 8s): reads `4668.5 req/s` (`p95: 20.21ms`, `0%` 5xx, `429: 37377` after 60-user quota); writes `216.2 req/s` (`660/660` HTTP `200`, `p95: 204.03ms`, `0%` 5xx).
+  - `spike` (80 concurrent, 5s): reads `4684.5 req/s` (`p95: 25.72ms`, `0%` 5xx, `429: 23511`); writes `1376.1 req/s` (`349` HTTP `200`, `3783` HTTP `429`, `p95: 33.89ms`, `0%` 5xx).
+  - `soak` (15 concurrent, 15s): reads `3607.8 req/s` (`p95: 7.3ms`, `0%` 5xx, `429: 54136`); writes `1487 req/s` (`p95: 3.32ms`, `0%` 5xx, `429: 4462`). *(Note: Redis per-user 100 req/min rate limiting worked as designed; a longer 30–60 min staging soak with larger user pools is still recommended.)*
 - **Backup & Restore:**
   - `pg_dump -U erp_user -Fc college_erp` (`70,404` bytes) followed by `pg_restore --clean --if-exists --no-owner` exited `0`; post-restore `SELECT COUNT(*) FROM "User"` = `5`.
 - **Rolling Restart:**

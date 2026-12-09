@@ -44,10 +44,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: aquasecurity/trivy-action@0.29.0
-        with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,misconfig
-          severity: HIGH,CRITICAL
-          skip-dirs: '**/node_modules,**/.git,**/dist'
+      - name: Run Trivy filesystem & misconfig scan
+        run: |
+          docker run --rm -v "${{ github.workspace }}:/workspace" aquasec/trivy:latest fs \
+            --scanners vuln,misconfig \
+            --severity HIGH,CRITICAL \
+            --skip-dirs node_modules \
+            --skip-dirs .git \
+            --skip-dirs dist \
+            /workspace

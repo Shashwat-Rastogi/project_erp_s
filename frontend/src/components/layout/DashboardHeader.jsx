@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Bell, ChevronDown, LogOut, Menu, Search, User } from 'lucide-react'
-import { useAuth } from '../../features/auth/AuthContext'
+import { useAuth } from '../../features/auth/useAuth'
 
 export default function DashboardHeader({ onOpenMobileMenu }) {
   const { user, logout } = useAuth()

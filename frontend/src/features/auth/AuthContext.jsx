@@ -1,11 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   getCurrentUserRequest,
   loginRequest,
   logoutRequest,
 } from '../../services/authService'
-
-const AuthContext = createContext(null)
+import { AuthContext } from './useAuth'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -23,8 +22,21 @@ export function AuthProvider({ children }) {
   }, [])
 
   useEffect(() => {
-    void refreshAuth()
-  }, [refreshAuth])
+    let active = true
+    getCurrentUserRequest()
+      .then((currentUser) => {
+        if (active) setUser(currentUser)
+      })
+      .catch(() => {
+        if (active) setUser(null)
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const login = useCallback(async (email, password) => {
     const loggedInUser = await loginRequest(email, password)
@@ -45,12 +57,4 @@ export function AuthProvider({ children }) {
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth() {
-  const ctx = useContext(AuthContext)
-  if (!ctx) {
-    throw new Error('useAuth must be used inside an AuthProvider')
-  }
-  return ctx
 }

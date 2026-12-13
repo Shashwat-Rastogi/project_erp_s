@@ -13,6 +13,7 @@ import { CacheService } from '../redis/cache.service';
 import { REDIS_CLIENT } from '../redis/redis.module';
 import { AssignFacultyDto } from './dto/assign-faculty.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { UpsertTimetableDto } from './dto/upsert-timetable.dto';
 
@@ -24,9 +25,18 @@ export class AdminService {
     @Inject(REDIS_CLIENT) private readonly redis?: Redis,
   ) {}
 
-  async getAuditLogs(limit = 50) {
+  async getAuditLogs(limit = 50, action?: string, resource?: string) {
     const safeLimit = Math.min(Math.max(limit, 1), 200);
+    const where: Prisma.AuditLogWhereInput = {};
+    if (action?.trim()) {
+      where.action = action.trim().slice(0, 64);
+    }
+    if (resource?.trim()) {
+      where.resource = resource.trim().slice(0, 64);
+    }
+
     const logs = await this.prisma.auditLog.findMany({
+      where,
       take: safeLimit,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -37,6 +47,92 @@ export class AdminService {
     });
 
     return { logs };
+  }
+
+  async listUsers(query: ListUsersQueryDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 25;
+    const skip = (page - 1) * limit;
+    const search = query.search?.trim();
+
+    const where: Prisma.UserWhereInput = {};
+    if (query.role) {
+      where.role = query.role;
+    }
+    if (search) {
+      where.OR = [
+        { email: { contains: search, mode: 'insensitive' } },
+        {
+          studentProfile: {
+            OR: [
+              { fullName: { contains: search, mode: 'insensitive' } },
+              { rollNumber: { contains: search, mode: 'insensitive' } },
+            ],
+          },
+        },
+        {
+          facultyProfile: {
+            OR: [
+              { fullName: { contains: search, mode: 'insensitive' } },
+              { employeeCode: { contains: search, mode: 'insensitive' } },
+            ],
+          },
+        },
+      ];
+    }
+
+    const [users, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        skip,
+        take: limit,
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          isActive: true,
+          createdAt: true,
+          studentProfile: {
+            select: { rollNumber: true, fullName: true, section: true },
+          },
+          facultyProfile: {
+            select: { employeeCode: true, fullName: true, department: true },
+          },
+        },
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return { users, total, page, limit };
+  }
+
+  async listFacultyAssignments(section?: string) {
+    const cleanSection = section?.trim();
+    const assignments = await this.prisma.facultyAssignment.findMany({
+      where: cleanSection ? { section: cleanSection.slice(0, 32) } : undefined,
+      orderBy: [{ section: 'asc' }, { subject: { code: 'asc' } }],
+      include: {
+        faculty: {
+          select: { employeeCode: true, fullName: true, department: true },
+        },
+        subject: {
+          select: { code: true, name: true },
+        },
+      },
+    });
+
+    return {
+      assignments: assignments.map((a) => ({
+        id: a.id,
+        section: a.section,
+        employeeCode: a.faculty.employeeCode,
+        facultyName: a.faculty.fullName,
+        department: a.faculty.department,
+        subjectCode: a.subject.code,
+        subjectName: a.subject.name,
+      })),
+    };
   }
 
   async assignFaculty(

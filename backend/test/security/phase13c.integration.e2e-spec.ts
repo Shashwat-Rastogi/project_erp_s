@@ -391,4 +391,36 @@ describe('Phase 13C: Student, Faculty, Admin & Concurrency Integration E2E', () 
     });
     expect(rolledBackUser).toBeNull();
   });
+
+  it('supports paginated GET /api/admin/users (without passwordHash), GET /api/admin/faculty-assignments, and filtered audit logs', async () => {
+    const adminAgent = await loginAs(emails.admin);
+    const facAgent = await loginAs(emails.facultyA);
+    const stuAgent = await loginAs(emails.studentA);
+
+    await facAgent.get('/api/admin/users').expect(403);
+    await stuAgent.get('/api/admin/users').expect(403);
+    await facAgent.get('/api/admin/faculty-assignments').expect(403);
+
+    const usersRes = await adminAgent
+      .get('/api/admin/users?page=1&limit=10&search=p13c.student.a')
+      .expect(200);
+    expect(usersRes.body.total).toBeGreaterThanOrEqual(1);
+    expect(usersRes.body.users[0].email).toBe(emails.studentA);
+    expect(usersRes.body.users[0]).not.toHaveProperty('passwordHash');
+
+    const assignRes = await adminAgent
+      .get('/api/admin/faculty-assignments?section=P13C-A')
+      .expect(200);
+    expect(assignRes.body.assignments).toHaveLength(1);
+    expect(assignRes.body.assignments[0].subjectCode).toBe('P13C1');
+
+    const auditRes = await adminAgent
+      .get('/api/admin/audit-logs?limit=10&action=ADMIN_USER_CREATE')
+      .expect(200);
+    expect(
+      auditRes.body.logs.every(
+        (l: { action: string }) => l.action === 'ADMIN_USER_CREATE',
+      ),
+    ).toBe(true);
+  });
 });

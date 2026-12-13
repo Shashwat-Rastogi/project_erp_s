@@ -1,5 +1,10 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
-import FacultySectionPlaceholder from '../features/faculty/pages/FacultySectionPlaceholder'
+import FacultyDashboardPage from '../features/faculty/FacultyDashboardPage'
+import FacultyAttendancePage from '../features/faculty/pages/FacultyAttendancePage'
+import FacultyCalendarPage from '../features/faculty/pages/FacultyCalendarPage'
+import FacultyClassesPage from '../features/faculty/pages/FacultyClassesPage'
+import FacultyProfilePage from '../features/faculty/pages/FacultyProfilePage'
+import FacultyStudentsPage from '../features/faculty/pages/FacultyStudentsPage'
 import StudentDashboardPage from '../features/student/StudentDashboardPage'
 import StudentAttendancePage from '../features/student/pages/StudentAttendancePage'
 import StudentCalendarPage from '../features/student/pages/StudentCalendarPage'
@@ -46,69 +51,12 @@ export default function AppRoutes() {
         </Route>
 
         <Route path="/faculty" element={<FacultyDashboardLayout />}>
-          <Route
-            index
-            element={
-              <FacultySectionPlaceholder
-                title="Faculty Overview"
-                description="Today's teaching schedule, assigned subjects, and quick faculty actions."
-              />
-            }
-          />
-          <Route
-            path="classes"
-            element={
-              <FacultySectionPlaceholder
-                title="My Classes"
-                description="Weekly faculty teaching timetable, sections, and classroom/lab allocations."
-              />
-            }
-          />
-          <Route
-            path="attendance"
-            element={
-              <FacultySectionPlaceholder
-                title="Attendance Management"
-                description="Subject-wise student attendance register, marking, and submission status."
-              />
-            }
-          />
-          <Route
-            path="students"
-            element={
-              <FacultySectionPlaceholder
-                title="My Students"
-                description="Assigned section student directory with search and academic overview."
-              />
-            }
-          />
-          <Route
-            path="marks"
-            element={
-              <FacultySectionPlaceholder
-                title="Marks & Assessment"
-                description="Internal assessment records and marks entry for assigned subjects."
-              />
-            }
-          />
-          <Route
-            path="calendar"
-            element={
-              <FacultySectionPlaceholder
-                title="Academic Calendar"
-                description="Academic events, examination schedules, holidays, and college announcements."
-              />
-            }
-          />
-          <Route
-            path="profile"
-            element={
-              <FacultySectionPlaceholder
-                title="Faculty Profile"
-                description="Official faculty details, department, employee identification, and contact info."
-              />
-            }
-          />
+          <Route index element={<FacultyDashboardPage />} />
+          <Route path="classes" element={<FacultyClassesPage />} />
+          <Route path="attendance" element={<FacultyAttendancePage />} />
+          <Route path="students" element={<FacultyStudentsPage />} />
+          <Route path="calendar" element={<FacultyCalendarPage />} />
+          <Route path="profile" element={<FacultyProfilePage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

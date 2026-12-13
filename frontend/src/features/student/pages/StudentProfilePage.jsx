@@ -58,7 +58,7 @@ export default function StudentProfilePage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-semibold text-abes-navy">{profile.name}</h2>
-                <span className="rounded-full bg-abes-bg px-2.5 py-0.5 text-xs font-semibold text-abes-maroon">
+                <span className="rounded-md bg-abes-bg px-2.5 py-0.5 text-xs font-semibold text-abes-maroon">
                   {profile.admissionStatus}
                 </span>
               </div>
@@ -74,13 +74,13 @@ export default function StudentProfilePage() {
             </div>
           </div>
 
-          <div className="inline-flex flex-wrap rounded-xl border border-abes-border bg-abes-bg p-1">
+          <div className="inline-flex flex-wrap rounded-md border border-abes-border bg-abes-bg p-1">
             {TABS.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
                   activeTab === tab.id
                     ? 'bg-abes-maroon text-white shadow-xs'
                     : 'text-abes-muted hover:text-abes-navy'

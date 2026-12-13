@@ -16,7 +16,7 @@ export default function ClassesForDayCard({ timetable, meta }) {
           <div>
             <div className="flex items-center gap-2">
               <h3 className="text-base font-semibold text-abes-navy">Classes for the Day</h3>
-              <span className="rounded-full bg-abes-gold/20 px-2.5 py-0.5 text-xs font-semibold text-abes-navy">
+              <span className="rounded-md bg-abes-gold/20 px-2 py-0.5 text-xs font-semibold text-abes-navy">
                 {todayName}
               </span>
             </div>
@@ -58,13 +58,13 @@ export default function ClassesForDayCard({ timetable, meta }) {
                         {periodLabel} • {slot.code}
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}
                       >
                         {slot.type}
                         {slot.span > 1 ? ` • ${slot.span} hrs` : ''}
                       </span>
                       {live && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-abes-maroon px-2 py-0.5 text-[10px] font-semibold text-white">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-abes-maroon px-2 py-0.5 text-[10px] font-semibold text-white">
                           <span className="h-1.5 w-1.5 rounded-full bg-abes-gold" />
                           Now
                         </span>

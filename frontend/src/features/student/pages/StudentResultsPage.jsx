@@ -79,7 +79,7 @@ export default function StudentResultsPage() {
                 {currentSemester.publishedOn}
               </p>
             </div>
-            <span className="rounded-full bg-abes-bg px-3 py-1 text-xs font-medium text-abes-navy">
+            <span className="rounded-md bg-abes-bg px-2.5 py-1 text-xs font-medium text-abes-navy">
               Max {currentSemester.maxMarksPerSubject} Marks
             </span>
           </div>
@@ -131,7 +131,7 @@ export default function StudentResultsPage() {
                   Academic Year {sem.academicYear} • Published {sem.publishedOn}
                 </p>
               </div>
-              <span className="rounded-full bg-abes-bg px-3 py-1 text-xs font-semibold text-abes-maroon">
+              <span className="rounded-md bg-abes-bg px-2.5 py-1 text-xs font-semibold text-abes-maroon">
                 SGPA {sem.sgpa} / 10
               </span>
             </div>

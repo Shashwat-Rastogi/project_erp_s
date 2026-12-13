@@ -15,7 +15,7 @@ export default function AcademicPerformanceCard({ results }) {
               {currentSemester.semester} — {currentSemester.assessmentLabel} (Max{' '}
               {currentSemester.maxMarksPerSubject})
             </h3>
-            <span className="rounded-full bg-abes-bg px-2.5 py-0.5 text-[11px] font-medium text-abes-muted">
+            <span className="rounded-md bg-abes-bg px-2.5 py-0.5 text-[11px] font-medium text-abes-muted">
               Published {currentSemester.publishedOn}
             </span>
           </div>

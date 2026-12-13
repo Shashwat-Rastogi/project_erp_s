@@ -585,7 +585,13 @@ const localStudentData = {
           },
           { code: '25CS151', name: 'Programming Lab in C++', total: 96, max: 100, grade: 'A+' },
           { code: '25VA151', name: 'Web Designing Workshop I', total: 94, max: 100, grade: 'A+' },
-          { code: '25VA152', name: 'Holistic Skill & Innovation-I', total: 95, max: 100, grade: 'A+' },
+          {
+            code: '25VA152',
+            name: 'Holistic Skill & Innovation-I',
+            total: 95,
+            max: 100,
+            grade: 'A+',
+          },
           { code: '25ME151', name: 'Digital Manufacturing Lab', total: 92, max: 100, grade: 'A+' },
           {
             code: '25EC151',

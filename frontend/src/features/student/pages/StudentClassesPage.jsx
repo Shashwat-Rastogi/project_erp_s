@@ -38,12 +38,12 @@ function PeriodCard({ slot, isToday }) {
           </span>
           <div className="flex items-center gap-1.5">
             {live && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-abes-maroon px-2 py-0.5 text-[10px] font-semibold text-white">
+              <span className="inline-flex items-center gap-1 rounded-md bg-abes-maroon px-2 py-0.5 text-[10px] font-semibold text-white">
                 <span className="h-1.5 w-1.5 rounded-full bg-abes-gold" />
                 Now
               </span>
             )}
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}>
+            <span className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${style.badge}`}>
               {slot.type}
               {slot.span > 1 ? ` • ${slot.span} hrs` : ''}
             </span>
@@ -112,10 +112,10 @@ export default function StudentClassesPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full bg-abes-bg px-3 py-1 font-medium text-abes-navy">
+            <span className="rounded-md bg-abes-bg px-2.5 py-1 font-medium text-abes-navy">
               Room: {meta.classroom}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-abes-bg px-3 py-1 font-medium text-abes-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-abes-bg px-2.5 py-1 font-medium text-abes-muted">
               <Coffee className="h-3.5 w-3.5 text-abes-gold" />
               Lunch: 1.10–2.00
             </span>
@@ -132,7 +132,7 @@ export default function StudentClassesPage() {
                   key={day}
                   type="button"
                   onClick={() => setSelectedDay(day)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-medium transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-xs font-medium transition-colors ${
                     isActive
                       ? 'bg-abes-maroon text-white shadow-xs'
                       : 'bg-abes-bg text-abes-muted hover:text-abes-navy'
@@ -153,7 +153,7 @@ export default function StudentClassesPage() {
             <button
               type="button"
               onClick={() => setSelectedDay('All')}
-              className={`rounded-xl px-3.5 py-2 text-xs font-medium transition-colors ${
+              className={`rounded-md px-3.5 py-2 text-xs font-medium transition-colors ${
                 selectedDay === 'All'
                   ? 'bg-abes-navy text-white shadow-xs'
                   : 'bg-abes-bg text-abes-muted hover:text-abes-navy'
@@ -200,7 +200,7 @@ export default function StudentClassesPage() {
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-semibold text-abes-navy">{day}</h3>
                   {isToday && (
-                    <span className="rounded-full bg-abes-gold/20 px-2.5 py-0.5 text-[11px] font-semibold text-abes-navy">
+                    <span className="rounded-md bg-abes-gold/20 px-2 py-0.5 text-[11px] font-semibold text-abes-navy">
                       Today
                     </span>
                   )}
@@ -229,7 +229,7 @@ export default function StudentClassesPage() {
 
                   <div className="flex items-center gap-3 py-0.5">
                     <div className="h-px flex-1 bg-abes-border" />
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-abes-bg px-3 py-1 text-[11px] font-medium text-abes-muted">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-abes-bg px-2.5 py-1 text-[11px] font-medium text-abes-muted">
                       <Coffee className="h-3.5 w-3.5 text-abes-gold" />
                       Lunch Break (1:10 – 2:00)
                     </span>

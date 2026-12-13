@@ -55,12 +55,18 @@ function parseMinutes(timeToken) {
 }
 
 export function isSlotLiveNow(timeRange, isToday) {
-  if (!isToday || !timeRange?.includes('-')) return false
+  return getSlotTimingStatus(timeRange, isToday) === 'live'
+}
+
+export function getSlotTimingStatus(timeRange, isToday) {
+  if (!isToday || !timeRange?.includes('-')) return null
   const [startStr, endStr] = timeRange.split('-')
   const start = parseMinutes(startStr)
   const end = parseMinutes(endStr)
-  if (start === null || end === null) return false
+  if (start === null || end === null) return null
   const now = new Date()
   const current = now.getHours() * 60 + now.getMinutes()
-  return current >= start && current < end
+  if (current >= start && current < end) return 'live'
+  if (current < start) return 'upcoming'
+  return 'completed'
 }

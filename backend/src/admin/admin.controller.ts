@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Put, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Query, Req } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { Request } from 'express';
 import {
@@ -9,6 +9,7 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { AdminService } from './admin.service';
 import { AssignFacultyDto } from './dto/assign-faculty.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { UpsertTimetableDto } from './dto/upsert-timetable.dto';
 
 @Controller('admin')
@@ -29,6 +30,16 @@ export class AdminController {
     @Req() req: Request,
   ) {
     return this.adminService.createUser(user.userId, dto, req.ip);
+  }
+
+  @Patch('users/:id/status')
+  updateUserStatus(
+    @CurrentUser() user: SessionUser,
+    @Param('id') id: string,
+    @Body() dto: UpdateUserStatusDto,
+    @Req() req: Request,
+  ) {
+    return this.adminService.updateUserStatus(user.userId, id, dto, req.ip);
   }
 
   @Post('faculty-assignments')

@@ -1,15 +1,19 @@
 import {
   BadRequestException,
   ConflictException,
+  Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import * as argon2 from 'argon2';
+import Redis from 'ioredis';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService } from '../redis/cache.service';
+import { REDIS_CLIENT } from '../redis/redis.module';
 import { AssignFacultyDto } from './dto/assign-faculty.dto';
 import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { UpsertTimetableDto } from './dto/upsert-timetable.dto';
 
 @Injectable()
@@ -17,6 +21,7 @@ export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly cache: CacheService,
+    @Inject(REDIS_CLIENT) private readonly redis?: Redis,
   ) {}
 
   async getAuditLogs(limit = 50) {
@@ -247,5 +252,69 @@ export class AdminService {
 
       return created;
     });
+  }
+
+  async updateUserStatus(
+    adminUserId: string,
+    targetUserId: string,
+    dto: UpdateUserStatusDto,
+    ipAddress?: string,
+  ) {
+    if (targetUserId === adminUserId && !dto.isActive) {
+      throw new BadRequestException('Cannot deactivate your own admin account');
+    }
+
+    const existing = await this.prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, email: true, role: true, isActive: true },
+    });
+    if (!existing) {
+      throw new NotFoundException(`User ${targetUserId} not found`);
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.update({
+        where: { id: targetUserId },
+        data: { isActive: dto.isActive },
+        select: { id: true, email: true, role: true, isActive: true },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: adminUserId,
+          action: 'ADMIN_USER_STATUS_UPDATE',
+          resource: 'User',
+          resourceId: user.id,
+          ipAddress,
+          metadata: {
+            email: user.email,
+            role: user.role,
+            previousIsActive: existing.isActive,
+            nextIsActive: user.isActive,
+          },
+        },
+      });
+
+      return user;
+    });
+
+    if (!dto.isActive && this.redis) {
+      const idxKey = `erp:user_sess:${targetUserId}`;
+      try {
+        const sessionIds = await this.redis.smembers(idxKey);
+        if (sessionIds.length > 0) {
+          const keysToDelete = sessionIds.flatMap((sid) => [
+            `erp:sess:${sid}`,
+            `erp:test:sess:${sid}`,
+          ]);
+          await this.redis.del(...keysToDelete);
+        }
+        await this.redis.del(idxKey);
+      } catch {
+        // AuthGuard also enforces User.isActive authoritatively in PostgreSQL.
+      }
+    }
+
+    return updated;
   }
 }

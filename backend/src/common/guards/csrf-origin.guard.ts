@@ -49,12 +49,28 @@ export class CsrfOriginGuard implements CanActivate {
             'Cross-origin state-changing request rejected',
           );
         }
+        return true;
       } catch (err) {
         if (err instanceof ForbiddenException) {
           throw err;
         }
         throw new ForbiddenException('Invalid request referer');
       }
+    }
+
+    const cookieName =
+      this.configService.get<string>('COOKIE_NAME') ?? 'erp.sid';
+    const cookieHeader = request.headers.cookie ?? '';
+    const hasSession =
+      Boolean(
+        (request as { session?: { user?: { userId?: string } } }).session?.user
+          ?.userId,
+      ) || cookieHeader.includes(`${cookieName}=`);
+
+    if (hasSession) {
+      throw new ForbiddenException(
+        'Origin or Referer header required for state-changing requests',
+      );
     }
 
     return true;

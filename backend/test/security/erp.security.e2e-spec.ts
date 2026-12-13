@@ -244,6 +244,7 @@ describe('Phase 7 Security E2E Suite (RBAC, IDOR, SQLi, XSS, Session, CSRF, Audi
       await agent.get('/api/admin/audit-logs').expect(403);
       await agent
         .patch('/api/faculty/attendance')
+        .set('Origin', 'http://localhost:5173')
         .send({
           studentRollNumber: 'SECA001',
           subjectCode: 'SEC301',
@@ -263,6 +264,7 @@ describe('Phase 7 Security E2E Suite (RBAC, IDOR, SQLi, XSS, Session, CSRF, Audi
 
       await facBAgent
         .patch('/api/faculty/attendance')
+        .set('Origin', 'http://localhost:5173')
         .send({
           studentRollNumber: 'SECA001',
           subjectCode: 'SEC301',
@@ -274,6 +276,7 @@ describe('Phase 7 Security E2E Suite (RBAC, IDOR, SQLi, XSS, Session, CSRF, Audi
 
       await facBAgent
         .patch('/api/faculty/marks')
+        .set('Origin', 'http://localhost:5173')
         .send({
           studentRollNumber: 'SECA001',
           subjectCode: 'SEC301',
@@ -326,6 +329,7 @@ describe('Phase 7 Security E2E Suite (RBAC, IDOR, SQLi, XSS, Session, CSRF, Audi
       // Present + absent != total rejected (400).
       await facAAgent
         .patch('/api/faculty/attendance')
+        .set('Origin', 'http://localhost:5173')
         .send({
           studentRollNumber: 'SECA001',
           subjectCode: 'SEC301',
@@ -343,6 +347,7 @@ describe('Phase 7 Security E2E Suite (RBAC, IDOR, SQLi, XSS, Session, CSRF, Audi
       // Obtained > max rejected (400).
       await facAAgent
         .patch('/api/faculty/marks')
+        .set('Origin', 'http://localhost:5173')
         .send({
           studentRollNumber: 'SECA001',
           subjectCode: 'SEC301',
@@ -359,6 +364,7 @@ describe('Phase 7 Security E2E Suite (RBAC, IDOR, SQLi, XSS, Session, CSRF, Audi
 
       const res = await adminAgent
         .put('/api/admin/timetable')
+        .set('Origin', 'http://localhost:5173')
         .send({
           section: 'SEC-A',
           dayOfWeek: 'Monday',
@@ -394,13 +400,17 @@ describe('Phase 7 Security E2E Suite (RBAC, IDOR, SQLi, XSS, Session, CSRF, Audi
       // Second login rotates the session cookie value (fixation prevention).
       const login2 = await agent
         .post('/api/auth/login')
+        .set('Origin', 'http://localhost:5173')
         .send({ email: emails.studentA, password })
         .expect(200);
       const cookies2 = login2.headers['set-cookie'] as unknown as string[];
       expect(cookies2[0]).not.toBe(cookies1[0]);
 
       // Logout invalidates the session; reusing old cookie returns 401.
-      await agent.post('/api/auth/logout').expect(200);
+      await agent
+        .post('/api/auth/logout')
+        .set('Origin', 'http://localhost:5173')
+        .expect(200);
       await request(app.getHttpServer())
         .get('/api/auth/me')
         .set('Cookie', cookies2)
@@ -432,6 +442,49 @@ describe('Phase 7 Security E2E Suite (RBAC, IDOR, SQLi, XSS, Session, CSRF, Audi
         .post('/api/auth/logout')
         .set('Sec-Fetch-Site', 'cross-site')
         .expect(403);
+
+      // Authenticated state-changing request with neither Origin nor Referer is rejected.
+      await agent.post('/api/auth/logout').expect(403);
+    });
+
+    it('immediately revokes active sessions and blocks login when admin deactivates user', async () => {
+      const { agent: stuAgent } = await loginAs(emails.studentB);
+      const { agent: adminAgent } = await loginAs(emails.admin);
+
+      await stuAgent.get('/api/auth/me').expect(200);
+
+      const stuUser = await prisma.user.findUniqueOrThrow({
+        where: { email: emails.studentB },
+      });
+
+      await adminAgent
+        .patch(`/api/admin/users/${stuUser.id}/status`)
+        .set('Origin', 'http://localhost:5173')
+        .send({ isActive: false })
+        .expect(200);
+
+      // Existing session is immediately rejected.
+      await stuAgent.get('/api/auth/me').expect(401);
+
+      // New login attempt is denied while deactivated.
+      await request(app.getHttpServer())
+        .post('/api/auth/login')
+        .send({ email: emails.studentB, password })
+        .expect(401);
+
+      // AuditLog recorded the status change.
+      const statusAudit = await prisma.auditLog.findFirst({
+        where: { action: 'ADMIN_USER_STATUS_UPDATE', resourceId: stuUser.id },
+        orderBy: { createdAt: 'desc' },
+      });
+      expect(statusAudit).toBeTruthy();
+
+      // Restore active state for any subsequent tests.
+      await adminAgent
+        .patch(`/api/admin/users/${stuUser.id}/status`)
+        .set('Origin', 'http://localhost:5173')
+        .send({ isActive: true })
+        .expect(200);
     });
   });
 
@@ -445,6 +498,7 @@ describe('Phase 7 Security E2E Suite (RBAC, IDOR, SQLi, XSS, Session, CSRF, Audi
 
       await facAAgent
         .patch('/api/faculty/marks')
+        .set('Origin', 'http://localhost:5173')
         .send({
           studentRollNumber: 'SECA001',
           subjectCode: 'SEC301',
@@ -473,6 +527,7 @@ describe('Phase 7 Security E2E Suite (RBAC, IDOR, SQLi, XSS, Session, CSRF, Audi
       // Rejected update must NOT create an audit entry.
       await facAAgent
         .patch('/api/faculty/marks')
+        .set('Origin', 'http://localhost:5173')
         .send({
           studentRollNumber: 'SECA001',
           subjectCode: 'SEC301',

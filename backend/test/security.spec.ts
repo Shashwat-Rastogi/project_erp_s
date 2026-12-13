@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import { Role } from '@prisma/client';
 import { AuthGuard } from '../src/common/guards/auth.guard';
 import { RolesGuard } from '../src/common/guards/roles.guard';
+import { PrismaService } from '../src/prisma/prisma.service';
 import { StudentController } from '../src/student/student.controller';
 import { StudentService } from '../src/student/student.service';
 
@@ -24,24 +25,46 @@ function createMockContext(sessionUser?: {
 }
 
 describe('Security Guards & Student Isolation', () => {
-  it('AuthGuard rejects unauthenticated requests with 401', () => {
+  it('AuthGuard rejects unauthenticated requests with 401', async () => {
     const reflector = {
       getAllAndOverride: jest.fn().mockReturnValue(false),
     } as unknown as Reflector;
-    const guard = new AuthGuard(reflector);
+    const prisma = { user: { findUnique: jest.fn() } } as unknown as PrismaService;
+    const guard = new AuthGuard(reflector, prisma);
 
-    expect(() => guard.canActivate(createMockContext())).toThrow(
+    await expect(guard.canActivate(createMockContext())).rejects.toThrow(
       UnauthorizedException,
     );
   });
 
-  it('AuthGuard allows @Public() routes without a session', () => {
+  it('AuthGuard allows @Public() routes without a session', async () => {
     const reflector = {
       getAllAndOverride: jest.fn().mockReturnValue(true),
     } as unknown as Reflector;
-    const guard = new AuthGuard(reflector);
+    const prisma = { user: { findUnique: jest.fn() } } as unknown as PrismaService;
+    const guard = new AuthGuard(reflector, prisma);
 
-    expect(guard.canActivate(createMockContext())).toBe(true);
+    await expect(guard.canActivate(createMockContext())).resolves.toBe(true);
+  });
+
+  it('AuthGuard rejects deactivated user sessions with 401', async () => {
+    const reflector = {
+      getAllAndOverride: jest.fn().mockReturnValue(false),
+    } as unknown as Reflector;
+    const prisma = {
+      user: { findUnique: jest.fn().mockResolvedValue({ isActive: false }) },
+    } as unknown as PrismaService;
+    const guard = new AuthGuard(reflector, prisma);
+
+    await expect(
+      guard.canActivate(
+        createMockContext({
+          userId: 'user-deactivated',
+          email: 'deactivated@abes.ac.in',
+          role: Role.STUDENT,
+        }),
+      ),
+    ).rejects.toThrow(UnauthorizedException);
   });
 
   it('RolesGuard rejects FACULTY accessing STUDENT-only routes with 403', () => {

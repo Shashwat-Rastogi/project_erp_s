@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Inject,
   InternalServerErrorException,
   Post,
   Req,
@@ -11,6 +12,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Request, Response } from 'express';
+import Redis from 'ioredis';
+import { REDIS_CLIENT } from '../redis/redis.module';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { Public } from '../common/decorators/public.decorator';
@@ -24,6 +27,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly configService: ConfigService,
+    @Inject(REDIS_CLIENT) private readonly redis: Redis,
   ) {}
 
   @Public()
@@ -58,6 +62,13 @@ export class AuthController {
         });
       });
     });
+
+    const ttl = this.configService.get<number>('SESSION_TTL_SECONDS') ?? 86400;
+    if (req.sessionID) {
+      const idxKey = `erp:user_sess:${user.userId}`;
+      await this.redis.sadd(idxKey, req.sessionID).catch(() => undefined);
+      await this.redis.expire(idxKey, ttl).catch(() => undefined);
+    }
 
     return { user };
   }

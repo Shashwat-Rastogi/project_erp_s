@@ -1,25 +1,97 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  correctAdminAttendance,
+  createAcademicCalendarEvent,
+  createAcademicSession,
+  createAdminUser,
   createBranch,
+  createClass,
   createDepartment,
+  createFaculty,
+  createFacultyAllocation,
+  createGroup,
+  createStudent,
+  createSubject,
+  createTimetableSlot,
+  deleteAcademicCalendarDraft,
+  getAcademicCalendarEvents,
+  getAcademicSessions,
+  getAdminAttendance,
+  getAdminAuditLogs,
   getAdminDashboardData,
+  getAdminUsers,
+  getAttendanceCorrections,
   getBranches,
+  getClasses,
   getDepartments,
   getDevAdminPreviewRole,
+  getFacultyAllocations,
+  getFacultyList,
+  getGroups,
+  getStudentEnrollments,
+  getStudents,
+  getSubjects,
+  getTimetableSlots,
+  getTimetableVersions,
+  publishTimetable,
+  setAcademicCalendarEventStatus,
+  setAcademicSessionStatus,
+  setAdminUserStatus,
   setBranchStatus,
+  setClassStatus,
   setDepartmentStatus,
   setDevAdminPreviewRole,
+  setFacultyAllocationStatus,
+  setFacultyStatus,
+  setGroupStatus,
+  setStudentStatus,
+  setSubjectStatus,
+  setTimetableSlotStatus,
+  transferStudent,
+  updateAcademicCalendarEvent,
+  updateAcademicSession,
+  updateAdminUser,
   updateBranch,
+  updateClass,
   updateDepartment,
+  updateFaculty,
+  updateFacultyAllocation,
+  updateGroup,
+  updateStudent,
+  updateSubject,
+  updateTimetableSlot,
 } from '../services/adminService'
 
 const ROLE_EVENT = 'abes-admin-preview-role-change'
 const DATA_EVENT = 'abes-admin-store-change'
 
+function withDataRefresh(fn) {
+  return async (...args) => {
+    const res = await fn(...args)
+    window.dispatchEvent(new CustomEvent(DATA_EVENT))
+    return res
+  }
+}
+
 export function useAdminData() {
   const [data, setData] = useState(null)
   const [departments, setDepartments] = useState([])
   const [branches, setBranches] = useState([])
+  const [academicSessions, setAcademicSessions] = useState([])
+  const [classes, setClasses] = useState([])
+  const [groups, setGroups] = useState([])
+  const [subjects, setSubjects] = useState([])
+  const [faculty, setFaculty] = useState([])
+  const [students, setStudents] = useState([])
+  const [studentEnrollments, setStudentEnrollments] = useState([])
+  const [facultyAllocations, setFacultyAllocations] = useState([])
+  const [timetableSlots, setTimetableSlots] = useState([])
+  const [timetableVersions, setTimetableVersions] = useState([])
+  const [adminAttendanceRecords, setAdminAttendanceRecords] = useState([])
+  const [attendanceCorrections, setAttendanceCorrections] = useState([])
+  const [academicCalendarEvents, setAcademicCalendarEvents] = useState([])
+  const [adminUsers, setAdminUsers] = useState([])
+  const [adminAuditLogs, setAdminAuditLogs] = useState([])
   const [previewRole, setPreviewRoleState] = useState('SUPER_ADMIN')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -27,42 +99,134 @@ export function useAdminData() {
   const fetchAll = useCallback(async (roleOverride) => {
     const resolvedRole =
       roleOverride || (import.meta.env.DEV ? await getDevAdminPreviewRole() : null)
-    const [dashboard, deptList, branchList] = await Promise.all([
+    const isSuper = resolvedRole === 'SUPER_ADMIN'
+    const [
+      dashboard,
+      deptList,
+      branchList,
+      sessionList,
+      classList,
+      groupList,
+      subjectList,
+      facultyList,
+      studentList,
+      enrollmentList,
+      allocationList,
+      ttSlotList,
+      ttVersionList,
+      attendanceList,
+      correctionList,
+      calendarList,
+      userList,
+      auditList,
+    ] = await Promise.all([
       getAdminDashboardData(resolvedRole),
       getDepartments(),
       getBranches(),
+      getAcademicSessions(),
+      getClasses(),
+      getGroups(),
+      getSubjects(),
+      getFacultyList(),
+      getStudents(),
+      getStudentEnrollments(),
+      getFacultyAllocations(),
+      getTimetableSlots(),
+      getTimetableVersions(),
+      getAdminAttendance(),
+      getAttendanceCorrections(),
+      getAcademicCalendarEvents(),
+      isSuper ? getAdminUsers() : Promise.resolve([]),
+      isSuper ? getAdminAuditLogs() : Promise.resolve([]),
     ])
-    return { resolvedRole, dashboard, deptList, branchList }
+    return {
+      resolvedRole,
+      dashboard,
+      deptList,
+      branchList,
+      sessionList,
+      classList,
+      groupList,
+      subjectList,
+      facultyList,
+      studentList,
+      enrollmentList,
+      allocationList,
+      ttSlotList,
+      ttVersionList,
+      attendanceList,
+      correctionList,
+      calendarList,
+      userList,
+      auditList,
+    }
   }, [])
+
+  const applyFetched = useCallback(
+    ({
+      resolvedRole,
+      dashboard,
+      deptList,
+      branchList,
+      sessionList,
+      classList,
+      groupList,
+      subjectList,
+      facultyList,
+      studentList,
+      enrollmentList,
+      allocationList,
+      ttSlotList,
+      ttVersionList,
+      attendanceList,
+      correctionList,
+      calendarList,
+      userList,
+      auditList,
+    }) => {
+      if (resolvedRole) setPreviewRoleState(resolvedRole)
+      setData(dashboard)
+      setDepartments(deptList)
+      setBranches(branchList)
+      setAcademicSessions(sessionList)
+      setClasses(classList)
+      setGroups(groupList)
+      setSubjects(subjectList)
+      setFaculty(facultyList)
+      setStudents(studentList)
+      setStudentEnrollments(enrollmentList)
+      setFacultyAllocations(allocationList)
+      setTimetableSlots(ttSlotList)
+      setTimetableVersions(ttVersionList)
+      setAdminAttendanceRecords(attendanceList)
+      setAttendanceCorrections(correctionList)
+      setAcademicCalendarEvents(calendarList)
+      setAdminUsers(userList)
+      setAdminAuditLogs(auditList)
+      setError('')
+    },
+    []
+  )
 
   const refresh = useCallback(
     async (roleOverride) => {
       try {
-        const { resolvedRole, dashboard, deptList, branchList } = await fetchAll(roleOverride)
-        if (resolvedRole) setPreviewRoleState(resolvedRole)
-        setData(dashboard)
-        setDepartments(deptList)
-        setBranches(branchList)
-        setError('')
+        const res = await fetchAll(roleOverride)
+        applyFetched(res)
       } catch (err) {
         setError(err?.message || 'Unable to load admin portal data.')
       } finally {
         setLoading(false)
       }
     },
-    [fetchAll]
+    [fetchAll, applyFetched]
   )
 
   useEffect(() => {
     let active = true
     fetchAll()
-      .then(({ resolvedRole, dashboard, deptList, branchList }) => {
-        if (!active) return
-        if (resolvedRole) setPreviewRoleState(resolvedRole)
-        setData(dashboard)
-        setDepartments(deptList)
-        setBranches(branchList)
-        setError('')
+      .then((res) => {
+        if (active) applyFetched(res)
       })
       .catch((err) => {
         if (active) setError(err?.message || 'Unable to load admin portal data.')
@@ -73,7 +237,7 @@ export function useAdminData() {
     return () => {
       active = false
     }
-  }, [fetchAll])
+  }, [fetchAll, applyFetched])
 
   useEffect(() => {
     const handleRoleChange = (event) => {
@@ -90,10 +254,6 @@ export function useAdminData() {
     }
   }, [refresh])
 
-  const notifyDataChange = () => {
-    window.dispatchEvent(new CustomEvent(DATA_EVENT))
-  }
-
   const switchPreviewRole = useCallback(async (nextRole) => {
     if (!import.meta.env.DEV) return
     const saved = await setDevAdminPreviewRole(nextRole)
@@ -101,56 +261,76 @@ export function useAdminData() {
     window.dispatchEvent(new CustomEvent(ROLE_EVENT, { detail: { role: saved } }))
   }, [])
 
-  const handleCreateDepartment = useCallback(async (payload) => {
-    const created = await createDepartment(payload)
-    notifyDataChange()
-    return created
-  }, [])
-
-  const handleUpdateDepartment = useCallback(async (id, payload) => {
-    const updated = await updateDepartment(id, payload)
-    notifyDataChange()
-    return updated
-  }, [])
-
-  const handleSetDepartmentStatus = useCallback(async (id, isActive) => {
-    const updated = await setDepartmentStatus(id, isActive)
-    notifyDataChange()
-    return updated
-  }, [])
-
-  const handleCreateBranch = useCallback(async (payload) => {
-    const created = await createBranch(payload)
-    notifyDataChange()
-    return created
-  }, [])
-
-  const handleUpdateBranch = useCallback(async (id, payload) => {
-    const updated = await updateBranch(id, payload)
-    notifyDataChange()
-    return updated
-  }, [])
-
-  const handleSetBranchStatus = useCallback(async (id, isActive) => {
-    const updated = await setBranchStatus(id, isActive)
-    notifyDataChange()
-    return updated
-  }, [])
+  const actions = useMemo(
+    () => ({
+      createDepartment: withDataRefresh(createDepartment),
+      updateDepartment: withDataRefresh(updateDepartment),
+      setDepartmentStatus: withDataRefresh(setDepartmentStatus),
+      createBranch: withDataRefresh(createBranch),
+      updateBranch: withDataRefresh(updateBranch),
+      setBranchStatus: withDataRefresh(setBranchStatus),
+      createAcademicSession: withDataRefresh(createAcademicSession),
+      updateAcademicSession: withDataRefresh(updateAcademicSession),
+      setAcademicSessionStatus: withDataRefresh(setAcademicSessionStatus),
+      createClass: withDataRefresh(createClass),
+      updateClass: withDataRefresh(updateClass),
+      setClassStatus: withDataRefresh(setClassStatus),
+      createGroup: withDataRefresh(createGroup),
+      updateGroup: withDataRefresh(updateGroup),
+      setGroupStatus: withDataRefresh(setGroupStatus),
+      createSubject: withDataRefresh(createSubject),
+      updateSubject: withDataRefresh(updateSubject),
+      setSubjectStatus: withDataRefresh(setSubjectStatus),
+      createFaculty: withDataRefresh(createFaculty),
+      updateFaculty: withDataRefresh(updateFaculty),
+      setFacultyStatus: withDataRefresh(setFacultyStatus),
+      createStudent: withDataRefresh(createStudent),
+      updateStudent: withDataRefresh(updateStudent),
+      setStudentStatus: withDataRefresh(setStudentStatus),
+      transferStudent: withDataRefresh(transferStudent),
+      createFacultyAllocation: withDataRefresh(createFacultyAllocation),
+      updateFacultyAllocation: withDataRefresh(updateFacultyAllocation),
+      setFacultyAllocationStatus: withDataRefresh(setFacultyAllocationStatus),
+      createTimetableSlot: withDataRefresh(createTimetableSlot),
+      updateTimetableSlot: withDataRefresh(updateTimetableSlot),
+      setTimetableSlotStatus: withDataRefresh(setTimetableSlotStatus),
+      publishTimetable: withDataRefresh(publishTimetable),
+      correctAdminAttendance: withDataRefresh(correctAdminAttendance),
+      createAcademicCalendarEvent: withDataRefresh(createAcademicCalendarEvent),
+      updateAcademicCalendarEvent: withDataRefresh(updateAcademicCalendarEvent),
+      setAcademicCalendarEventStatus: withDataRefresh(setAcademicCalendarEventStatus),
+      deleteAcademicCalendarDraft: withDataRefresh(deleteAcademicCalendarDraft),
+      createAdminUser: withDataRefresh(createAdminUser),
+      updateAdminUser: withDataRefresh(updateAdminUser),
+      setAdminUserStatus: withDataRefresh(setAdminUserStatus),
+    }),
+    []
+  )
 
   return {
     data,
     departments,
     branches,
+    academicSessions,
+    classes,
+    groups,
+    subjects,
+    faculty,
+    students,
+    studentEnrollments,
+    facultyAllocations,
+    timetableSlots,
+    timetableVersions,
+    adminAttendanceRecords,
+    attendanceCorrections,
+    academicCalendarEvents,
+    adminUsers,
+    adminAuditLogs,
     previewRole,
     switchPreviewRole,
     loading,
     error,
     refresh,
-    createDepartment: handleCreateDepartment,
-    updateDepartment: handleUpdateDepartment,
-    setDepartmentStatus: handleSetDepartmentStatus,
-    createBranch: handleCreateBranch,
-    updateBranch: handleUpdateBranch,
-    setBranchStatus: handleSetBranchStatus,
+    ...actions,
   }
 }

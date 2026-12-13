@@ -202,3 +202,136 @@ export async function exportAssignmentsWorkbook({ rows = [], filterLabel = 'Filt
   const safeLabel = filterLabel.replace(/[^a-zA-Z0-9_-]+/g, '_')
   triggerWorkbookDownload(buffer, `ABES_Assignments_${safeLabel}_${stamp}.xlsx`)
 }
+
+/**
+ * Exports Admin Student Master List as a genuine `.xlsx` workbook.
+ * Dynamically imports `exceljs` only when triggered.
+ */
+export async function exportAdminStudentsWorkbook({ rows = [], filterLabel = 'All' }) {
+  const ExcelJS = (await import('exceljs')).default
+  const workbook = new ExcelJS.Workbook()
+  workbook.creator = 'ABES Engineering College ERP'
+  workbook.created = new Date()
+
+  const sheet = workbook.addWorksheet('Student Master List')
+  sheet.columns = [
+    { header: 'Roll Number', key: 'rollNumber', width: 18 },
+    { header: 'Admission No', key: 'admissionNo', width: 18 },
+    { header: 'Full Name', key: 'fullName', width: 24 },
+    { header: 'Email', key: 'email', width: 28 },
+    { header: 'Phone', key: 'phone', width: 16 },
+    { header: 'Department', key: 'departmentCode', width: 14 },
+    { header: 'Branch', key: 'branchCode', width: 16 },
+    { header: 'Session', key: 'sessionName', width: 18 },
+    { header: 'Year', key: 'academicYear', width: 10 },
+    { header: 'Semester', key: 'semester', width: 10 },
+    { header: 'Class / Section', key: 'sectionCode', width: 16 },
+    { header: 'Group', key: 'groupName', width: 10 },
+    { header: 'Enrolled Subjects', key: 'enrolledSubjects', width: 28 },
+    { header: 'Status', key: 'status', width: 12 },
+  ]
+
+  rows.forEach((row) => {
+    sheet.addRow({
+      rollNumber: row.rollNumber,
+      admissionNo: row.admissionNo,
+      fullName: row.fullName,
+      email: row.email,
+      phone: row.phone || '-',
+      departmentCode: row.departmentCode,
+      branchCode: row.branchCode,
+      sessionName: row.sessionName,
+      academicYear: `Year ${row.academicYear}`,
+      semester: `Sem ${row.semester}`,
+      sectionCode: row.sectionCode,
+      groupName: row.groupName || '-',
+      enrolledSubjects: row.enrolledSubjects || '-',
+      status: row.isActive ? 'Active' : 'Inactive',
+    })
+  })
+
+  styleHeaderRow(sheet, '702438')
+
+  const buffer = await workbook.xlsx.writeBuffer()
+  const stamp = new Date().toISOString().slice(0, 10)
+  const safeLabel = filterLabel.replace(/[^a-zA-Z0-9_-]+/g, '_')
+  triggerWorkbookDownload(buffer, `ABES_Admin_Students_${safeLabel}_${stamp}.xlsx`)
+}
+
+/**
+ * Exports Admin Attendance Records + Audited Correction History as a `.xlsx` workbook.
+ */
+export async function exportAdminAttendanceWorkbook({
+  records = [],
+  corrections = [],
+  filterLabel = 'All',
+}) {
+  const ExcelJS = (await import('exceljs')).default
+  const workbook = new ExcelJS.Workbook()
+  workbook.creator = 'ABES Engineering College ERP'
+  workbook.created = new Date()
+
+  const recSheet = workbook.addWorksheet('Attendance Records')
+  recSheet.columns = [
+    { header: 'Date', key: 'attendanceDate', width: 14 },
+    { header: 'Roll Number', key: 'rollNumber', width: 16 },
+    { header: 'Student Name', key: 'studentName', width: 24 },
+    { header: 'Department', key: 'departmentCode', width: 12 },
+    { header: 'Class / Section', key: 'classLabel', width: 18 },
+    { header: 'Group', key: 'groupLabel', width: 10 },
+    { header: 'Subject', key: 'subjectLabel', width: 28 },
+    { header: 'Faculty', key: 'facultyName', width: 22 },
+    { header: 'Status', key: 'status', width: 12 },
+    { header: 'Marked At', key: 'markedAt', width: 22 },
+  ]
+  records.forEach((r) => recSheet.addRow(r))
+  styleHeaderRow(recSheet, '702438')
+
+  const corrSheet = workbook.addWorksheet('Correction History')
+  corrSheet.columns = [
+    { header: 'Corrected At', key: 'correctedAt', width: 22 },
+    { header: 'Attendance Date', key: 'attendanceDate', width: 15 },
+    { header: 'Roll Number', key: 'rollNumber', width: 16 },
+    { header: 'Student Name', key: 'studentName', width: 22 },
+    { header: 'Class', key: 'classLabel', width: 16 },
+    { header: 'Subject', key: 'subjectLabel', width: 24 },
+    { header: 'Previous', key: 'previousStatus', width: 12 },
+    { header: 'Corrected', key: 'correctedStatus', width: 12 },
+    { header: 'Reason', key: 'reason', width: 32 },
+    { header: 'Corrected By', key: 'correctedBy', width: 24 },
+  ]
+  corrections.forEach((c) => corrSheet.addRow(c))
+  styleHeaderRow(corrSheet, '172D4A')
+
+  const buffer = await workbook.xlsx.writeBuffer()
+  const stamp = new Date().toISOString().slice(0, 10)
+  const safeLabel = filterLabel.replace(/[^a-zA-Z0-9_-]+/g, '_')
+  triggerWorkbookDownload(buffer, `ABES_Admin_Attendance_${safeLabel}_${stamp}.xlsx`)
+}
+
+/**
+ * Exports any scoped Admin Report dataset as a genuine `.xlsx` workbook.
+ */
+export async function exportAdminReportWorkbook({
+  reportType = 'Report',
+  sheetName = 'Report',
+  columns = [],
+  rows = [],
+  filterLabel = 'All',
+}) {
+  const ExcelJS = (await import('exceljs')).default
+  const workbook = new ExcelJS.Workbook()
+  workbook.creator = 'ABES Engineering College ERP'
+  workbook.created = new Date()
+
+  const sheet = workbook.addWorksheet(sheetName.slice(0, 31))
+  sheet.columns = columns
+  rows.forEach((row) => sheet.addRow(row))
+  styleHeaderRow(sheet, '702438')
+
+  const buffer = await workbook.xlsx.writeBuffer()
+  const stamp = new Date().toISOString().slice(0, 10)
+  const safeType = reportType.replace(/[^a-zA-Z0-9_-]+/g, '_')
+  const safeLabel = filterLabel.replace(/[^a-zA-Z0-9_-]+/g, '_')
+  triggerWorkbookDownload(buffer, `ABES_Admin_${safeType}_${safeLabel}_${stamp}.xlsx`)
+}

@@ -1,4 +1,12 @@
-import { Building2, ClipboardList, Layers, UserCheck, Users } from 'lucide-react'
+import {
+  BookOpen,
+  Briefcase,
+  Building2,
+  ClipboardList,
+  Layers,
+  UserCheck,
+  Users,
+} from 'lucide-react'
 import { useAdminData } from '../../hooks/useAdminData'
 import DemoDataBadge from '../faculty/components/DemoDataBadge'
 import DepartmentScopeBadge from './components/DepartmentScopeBadge'
@@ -47,6 +55,16 @@ export default function AdminDashboardPage() {
       icon: Layers,
     },
     {
+      label: 'Active Subjects',
+      value: totals.activeSubjects ?? 0,
+      icon: BookOpen,
+    },
+    {
+      label: 'Active Allocations',
+      value: totals.activeAllocations ?? 0,
+      icon: Briefcase,
+    },
+    {
       label: 'Pending Admin Tasks',
       value: totals.pendingTasks,
       icon: ClipboardList,
@@ -78,7 +96,7 @@ export default function AdminDashboardPage() {
 
       <section
         aria-label="Administrative summary metrics"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         {summaryCards.map((card) => {
           const CardIcon = card.icon

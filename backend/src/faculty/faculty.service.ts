@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { SaveSessionAttendanceDto } from './dto/save-session-attendance.dto';
 import { UpdateAttendanceDto } from './dto/update-attendance.dto';
 import { UpdateMarksDto } from './dto/update-marks.dto';
 
@@ -319,6 +321,197 @@ export class FacultyService {
       });
 
       return saved;
+    });
+  }
+
+  async getFacultyTimetable(userId: string) {
+    const faculty = await this.prisma.facultyProfile.findUnique({
+      where: { userId },
+      include: {
+        assignments: {
+          include: { subject: true },
+        },
+      },
+    });
+    if (!faculty) {
+      throw new NotFoundException('Faculty profile not found');
+    }
+
+    if (faculty.assignments.length === 0) {
+      return { scheduleByDay: {} };
+    }
+
+    const slots = await this.prisma.timetableSlot.findMany({
+      where: {
+        OR: faculty.assignments.map((a) => ({
+          section: a.section,
+          subjectId: a.subjectId,
+        })),
+      },
+      include: { subject: true },
+      orderBy: [{ dayOfWeek: 'asc' }, { periodNumber: 'asc' }],
+    });
+
+    const scheduleByDay: Record<
+      string,
+      Array<{
+        period: number;
+        time: string;
+        code: string;
+        subject: string;
+        section: string;
+        room: string;
+        type: string;
+      }>
+    > = {};
+
+    for (const slot of slots) {
+      if (!scheduleByDay[slot.dayOfWeek]) {
+        scheduleByDay[slot.dayOfWeek] = [];
+      }
+      scheduleByDay[slot.dayOfWeek].push({
+        period: slot.periodNumber,
+        time: slot.timeRange,
+        code: slot.subject.code,
+        subject: slot.subject.name,
+        section: slot.section,
+        room: slot.room,
+        type: slot.type,
+      });
+    }
+
+    return { scheduleByDay };
+  }
+
+  async getCalendarEvents() {
+    const events = await this.prisma.academicEvent.findMany({
+      orderBy: { eventDate: 'asc' },
+    });
+    return { events };
+  }
+
+  async saveSessionAttendance(
+    userId: string,
+    dto: SaveSessionAttendanceDto,
+    ipAddress?: string,
+  ) {
+    const { subject } = await this.verifyAssignment(
+      userId,
+      dto.section,
+      dto.subjectCode,
+    );
+
+    const rollNumbers = dto.records.map((r) => r.studentRollNumber);
+    const students = await this.prisma.studentProfile.findMany({
+      where: {
+        rollNumber: { in: rollNumbers },
+        section: dto.section,
+      },
+    });
+    const studentByRoll = new Map(students.map((s) => [s.rollNumber, s]));
+    if (studentByRoll.size !== new Set(rollNumbers).size) {
+      throw new ForbiddenException(
+        'One or more students do not belong to the assigned section',
+      );
+    }
+
+    const sessionKey =
+      dto.date && dto.timeSlot ? `${dto.date}:${dto.timeSlot}` : null;
+
+    return this.prisma.$transaction(async (tx) => {
+      if (sessionKey) {
+        const duplicate = await tx.auditLog.findFirst({
+          where: {
+            action: 'FACULTY_SESSION_ATTENDANCE_SAVE',
+            resourceId: `${dto.section}:${subject.code}`,
+            metadata: { path: ['sessionKey'], equals: sessionKey },
+          },
+          select: { id: true },
+        });
+        if (duplicate) {
+          throw new ConflictException(
+            `Attendance for ${dto.section} ${subject.code} (${sessionKey}) has already been recorded`,
+          );
+        }
+      }
+
+      const updatedRecords = [];
+      for (const rec of dto.records) {
+        const student = studentByRoll.get(rec.studentRollNumber)!;
+        const existing = await tx.attendanceSummary.findUnique({
+          where: {
+            studentId_subjectId: {
+              studentId: student.id,
+              subjectId: subject.id,
+            },
+          },
+        });
+        const total = (existing?.total ?? 0) + 1;
+        const present =
+          (existing?.present ?? 0) + (rec.status === 'PRESENT' ? 1 : 0);
+        const absent =
+          (existing?.absent ?? 0) + (rec.status === 'ABSENT' ? 1 : 0);
+
+        const saved = await tx.attendanceSummary.upsert({
+          where: {
+            studentId_subjectId: {
+              studentId: student.id,
+              subjectId: subject.id,
+            },
+          },
+          update: { total, present, absent, verified: true },
+          create: {
+            studentId: student.id,
+            subjectId: subject.id,
+            total,
+            present,
+            absent,
+            verified: true,
+          },
+        });
+        updatedRecords.push({
+          rollNumber: student.rollNumber,
+          total: saved.total,
+          present: saved.present,
+          absent: saved.absent,
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: userId,
+          action: 'FACULTY_SESSION_ATTENDANCE_SAVE',
+          resource: 'AttendanceSummary',
+          resourceId: `${dto.section}:${subject.code}`,
+          ipAddress,
+          metadata: {
+            section: dto.section,
+            subjectCode: subject.code,
+            date: dto.date ?? null,
+            timeSlot: dto.timeSlot ?? null,
+            sessionKey,
+            count: updatedRecords.length,
+          },
+        },
+      });
+
+      await tx.outboxEvent.create({
+        data: {
+          eventType: 'ATTENDANCE_SESSION_SAVED',
+          payload: {
+            section: dto.section,
+            subjectCode: subject.code,
+            count: updatedRecords.length,
+          },
+        },
+      });
+
+      return {
+        section: dto.section,
+        subjectCode: subject.code,
+        updatedCount: updatedRecords.length,
+        records: updatedRecords,
+      };
     });
   }
 }

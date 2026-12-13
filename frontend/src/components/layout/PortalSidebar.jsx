@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { NavLink } from 'react-router'
+import { NavLink, useNavigate } from 'react-router'
 import { Bell, ChevronLeft, ChevronRight, LogOut, Moon, Sun, X } from 'lucide-react'
+import { useAuth } from '../../features/auth/useAuth'
 import { useTheme } from '../../hooks/useTheme'
 
 export default function PortalSidebar({
@@ -15,6 +16,17 @@ export default function PortalSidebar({
   onLogout,
 }) {
   const { theme, toggleTheme } = useTheme()
+  const { logout } = useAuth()
+  const navigate = useNavigate()
+
+  const handleLogout = async () => {
+    if (onLogout) {
+      await onLogout()
+    } else {
+      await logout()
+    }
+    navigate('/login', { replace: true })
+  }
 
   useEffect(() => {
     if (!mobileOpen) return undefined
@@ -128,7 +140,7 @@ export default function PortalSidebar({
           >
             <button
               type="button"
-              onClick={onLogout}
+              onClick={handleLogout}
               aria-label="Logout"
               title="Logout"
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-abes-sidebar-border bg-abes-sidebar-brand text-abes-maroon transition-colors hover:bg-abes-maroon hover:text-white"

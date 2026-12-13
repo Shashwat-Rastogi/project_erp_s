@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { CheckCircle2, ClipboardCheck, Lock, Save } from 'lucide-react'
+import { CheckCircle2, ClipboardCheck, FileSpreadsheet, Lock, Save } from 'lucide-react'
 import { useFacultyData } from '../../../hooks/useFacultyData'
+import { exportAttendanceWorkbook } from '../../../lib/excelExport'
 import DemoDataBadge from '../components/DemoDataBadge'
 
 const STATUS_OPTIONS = [
@@ -54,6 +55,7 @@ export default function FacultyAttendancePage() {
   const [statusMessage, setStatusMessage] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [isExporting, setIsExporting] = useState(false)
 
   if (loading || !data) {
     return (
@@ -205,6 +207,34 @@ export default function FacultyAttendancePage() {
                 </option>
               ))}
             </select>
+
+            <button
+              type="button"
+              disabled={isExporting || assignments.length === 0}
+              onClick={async () => {
+                setIsExporting(true)
+                setErrorMessage('')
+                try {
+                  await exportAttendanceWorkbook({
+                    assignments,
+                    rosters,
+                    lockedAttendanceSessions,
+                    activeClassKey: activeKey,
+                    activeTimeSlot: selectedTimeSlot,
+                    activeDate: activeKey && selectedTimeSlot ? sessionDate : '',
+                  })
+                  setStatusMessage('Exported attendance report as .xlsx workbook.')
+                } catch (err) {
+                  setErrorMessage(err?.message || 'Unable to export attendance.')
+                } finally {
+                  setIsExporting(false)
+                }
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-abes-border bg-abes-bg px-3.5 py-2 text-xs font-semibold text-abes-navy transition-colors hover:bg-abes-border/50 disabled:opacity-50"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+              <span>{isExporting ? 'Exporting...' : 'Export .xlsx'}</span>
+            </button>
           </div>
         </div>
 

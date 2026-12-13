@@ -1,4 +1,12 @@
-import { BookOpen, Calendar, ClipboardCheck, LayoutDashboard, User, Users } from 'lucide-react'
+import {
+  BookOpen,
+  Calendar,
+  ClipboardCheck,
+  FileText,
+  LayoutDashboard,
+  User,
+  Users,
+} from 'lucide-react'
 import PortalSidebar from './PortalSidebar'
 
 const FACULTY_NAV_ITEMS = [
@@ -6,6 +14,7 @@ const FACULTY_NAV_ITEMS = [
   { label: 'My Classes', to: '/faculty/classes', icon: BookOpen, end: false },
   { label: 'Attendance', to: '/faculty/attendance', icon: ClipboardCheck, end: false },
   { label: 'My Students', to: '/faculty/students', icon: Users, end: false },
+  { label: 'Assignments', to: '/faculty/assignments', icon: FileText, end: false },
   { label: 'Calendar', to: '/faculty/calendar', icon: Calendar, end: false },
   { label: 'Profile', to: '/faculty/profile', icon: User, end: false },
 ]

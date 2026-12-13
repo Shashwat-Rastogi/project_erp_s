@@ -1,11 +1,13 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
 import FacultyDashboardPage from '../features/faculty/FacultyDashboardPage'
+import FacultyAssignmentsPage from '../features/faculty/pages/FacultyAssignmentsPage'
 import FacultyAttendancePage from '../features/faculty/pages/FacultyAttendancePage'
 import FacultyCalendarPage from '../features/faculty/pages/FacultyCalendarPage'
 import FacultyClassesPage from '../features/faculty/pages/FacultyClassesPage'
 import FacultyProfilePage from '../features/faculty/pages/FacultyProfilePage'
 import FacultyStudentsPage from '../features/faculty/pages/FacultyStudentsPage'
 import StudentDashboardPage from '../features/student/StudentDashboardPage'
+import StudentAssignmentsPage from '../features/student/pages/StudentAssignmentsPage'
 import StudentAttendancePage from '../features/student/pages/StudentAttendancePage'
 import StudentCalendarPage from '../features/student/pages/StudentCalendarPage'
 import StudentClassesPage from '../features/student/pages/StudentClassesPage'
@@ -45,6 +47,7 @@ export default function AppRoutes() {
           <Route index element={<StudentDashboardPage />} />
           <Route path="attendance" element={<StudentAttendancePage />} />
           <Route path="classes" element={<StudentClassesPage />} />
+          <Route path="assignments" element={<StudentAssignmentsPage />} />
           <Route path="results" element={<StudentResultsPage />} />
           <Route path="calendar" element={<StudentCalendarPage />} />
           <Route path="profile" element={<StudentProfilePage />} />
@@ -55,6 +58,7 @@ export default function AppRoutes() {
           <Route path="classes" element={<FacultyClassesPage />} />
           <Route path="attendance" element={<FacultyAttendancePage />} />
           <Route path="students" element={<FacultyStudentsPage />} />
+          <Route path="assignments" element={<FacultyAssignmentsPage />} />
           <Route path="calendar" element={<FacultyCalendarPage />} />
           <Route path="profile" element={<FacultyProfilePage />} />
         </Route>

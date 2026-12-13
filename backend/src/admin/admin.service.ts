@@ -1,7 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Role } from '@prisma/client';
+import * as argon2 from 'argon2';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService } from '../redis/cache.service';
 import { AssignFacultyDto } from './dto/assign-faculty.dto';
+import { CreateUserDto } from './dto/create-user.dto';
 import { UpsertTimetableDto } from './dto/upsert-timetable.dto';
 
 @Injectable()
@@ -153,6 +161,91 @@ export class AdminService {
     }).then(async (slot) => {
       await this.cache.del(`erp:cache:timetable:${dto.section}`);
       return slot;
+    });
+  }
+
+  async createUser(
+    adminUserId: string,
+    dto: CreateUserDto,
+    ipAddress?: string,
+  ) {
+    const email = dto.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing) {
+      throw new ConflictException(`User ${email} already exists`);
+    }
+
+    if (dto.role === Role.STUDENT && !dto.rollNumber) {
+      throw new BadRequestException('rollNumber is required for STUDENT users');
+    }
+    if (dto.role === Role.FACULTY && !dto.employeeCode) {
+      throw new BadRequestException(
+        'employeeCode is required for FACULTY users',
+      );
+    }
+
+    const passwordHash = await argon2.hash(dto.password, {
+      type: argon2.argon2id,
+    });
+
+    return this.prisma.$transaction(async (tx) => {
+      const created = await tx.user.create({
+        data: {
+          email,
+          passwordHash,
+          role: dto.role,
+          isActive: true,
+        },
+        select: {
+          id: true,
+          email: true,
+          role: true,
+          isActive: true,
+          createdAt: true,
+        },
+      });
+
+      if (dto.role === Role.STUDENT) {
+        await tx.studentProfile.create({
+          data: {
+            userId: created.id,
+            rollNumber: dto.rollNumber!,
+            fullName: dto.fullName,
+            section: dto.section ?? 'CSE-XX',
+            labGroup: dto.labGroup ?? 'G1',
+            electiveCode: dto.electiveCode ?? 'CS-E1',
+            semester: dto.semester ?? 'III',
+            session: dto.session ?? '2026-27',
+            timetableEffectiveFrom: '2026-08-01',
+            classroom: dto.classroom ?? 'AB-101',
+          },
+        });
+      } else if (dto.role === Role.FACULTY) {
+        await tx.facultyProfile.create({
+          data: {
+            userId: created.id,
+            employeeCode: dto.employeeCode!,
+            fullName: dto.fullName,
+            department: dto.department ?? 'Computer Science & Engineering',
+          },
+        });
+      }
+
+      await tx.auditLog.create({
+        data: {
+          actorUserId: adminUserId,
+          action: 'ADMIN_USER_CREATE',
+          resource: 'User',
+          resourceId: created.id,
+          ipAddress,
+          metadata: {
+            email: created.email,
+            role: created.role,
+          },
+        },
+      });
+
+      return created;
     });
   }
 }

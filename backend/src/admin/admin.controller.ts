@@ -8,6 +8,7 @@ import {
 import { Roles } from '../common/decorators/roles.decorator';
 import { AdminService } from './admin.service';
 import { AssignFacultyDto } from './dto/assign-faculty.dto';
+import { CreateUserDto } from './dto/create-user.dto';
 import { UpsertTimetableDto } from './dto/upsert-timetable.dto';
 
 @Controller('admin')
@@ -19,6 +20,15 @@ export class AdminController {
   getAuditLogs(@Query('limit') limit?: string) {
     const parsed = limit ? Number.parseInt(limit, 10) : 50;
     return this.adminService.getAuditLogs(Number.isNaN(parsed) ? 50 : parsed);
+  }
+
+  @Post('users')
+  createUser(
+    @CurrentUser() user: SessionUser,
+    @Body() dto: CreateUserDto,
+    @Req() req: Request,
+  ) {
+    return this.adminService.createUser(user.userId, dto, req.ip);
   }
 
   @Post('faculty-assignments')

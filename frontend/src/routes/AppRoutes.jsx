@@ -1,10 +1,14 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
+import LoginPage from '../features/auth/LoginPage'
+import ProtectedRoute from '../features/auth/ProtectedRoute'
 import FacultyDashboardPage from '../features/faculty/FacultyDashboardPage'
 import FacultyAttendancePage from '../features/faculty/pages/FacultyAttendancePage'
 import FacultyCalendarPage from '../features/faculty/pages/FacultyCalendarPage'
 import FacultyClassesPage from '../features/faculty/pages/FacultyClassesPage'
+import FacultyMarksPage from '../features/faculty/pages/FacultyMarksPage'
 import FacultyProfilePage from '../features/faculty/pages/FacultyProfilePage'
 import FacultyStudentsPage from '../features/faculty/pages/FacultyStudentsPage'
+import ManagementDashboardPage from '../features/management/ManagementDashboardPage'
 import StudentDashboardPage from '../features/student/StudentDashboardPage'
 import StudentAttendancePage from '../features/student/pages/StudentAttendancePage'
 import StudentCalendarPage from '../features/student/pages/StudentCalendarPage'
@@ -39,9 +43,16 @@ export default function AppRoutes() {
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Navigate to="/student" replace />} />
-        <Route path="/login" element={<Navigate to="/student" replace />} />
+        <Route path="/login" element={<LoginPage />} />
 
-        <Route path="/student" element={<StudentDashboardLayout />}>
+        <Route
+          path="/student"
+          element={
+            <ProtectedRoute allowedRoles={['STUDENT']}>
+              <StudentDashboardLayout />
+            </ProtectedRoute>
+          }
+        >
           <Route index element={<StudentDashboardPage />} />
           <Route path="attendance" element={<StudentAttendancePage />} />
           <Route path="classes" element={<StudentClassesPage />} />
@@ -50,14 +61,31 @@ export default function AppRoutes() {
           <Route path="profile" element={<StudentProfilePage />} />
         </Route>
 
-        <Route path="/faculty" element={<FacultyDashboardLayout />}>
+        <Route
+          path="/faculty"
+          element={
+            <ProtectedRoute allowedRoles={['FACULTY']}>
+              <FacultyDashboardLayout />
+            </ProtectedRoute>
+          }
+        >
           <Route index element={<FacultyDashboardPage />} />
           <Route path="classes" element={<FacultyClassesPage />} />
           <Route path="attendance" element={<FacultyAttendancePage />} />
+          <Route path="marks" element={<FacultyMarksPage />} />
           <Route path="students" element={<FacultyStudentsPage />} />
           <Route path="calendar" element={<FacultyCalendarPage />} />
           <Route path="profile" element={<FacultyProfilePage />} />
         </Route>
+
+        <Route
+          path="/management"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <ManagementDashboardPage />
+            </ProtectedRoute>
+          }
+        />
 
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

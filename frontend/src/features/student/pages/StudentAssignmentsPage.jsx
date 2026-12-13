@@ -5,10 +5,10 @@ import { useStudentData } from '../../../hooks/useStudentData'
 import { validateAssignmentFile } from '../../../lib/fileValidation'
 
 const STATUS_STYLES = {
-  pending: 'bg-abes-bg text-abes-muted border border-abes-border',
-  submitted: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-  late: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-  evaluated: 'bg-abes-maroon/10 text-abes-maroon dark:bg-rose-950/40 dark:text-rose-300',
+  pending: 'text-abes-muted',
+  submitted: 'text-emerald-700 dark:text-emerald-400',
+  late: 'text-amber-700 dark:text-amber-400',
+  evaluated: 'text-abes-maroon dark:text-rose-300',
 }
 
 export default function StudentAssignmentsPage() {

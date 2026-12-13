@@ -1,4 +1,18 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router'
+import AdminDashboardPage from '../features/admin/AdminDashboardPage'
+import AdminPreviewGuard from '../features/admin/components/AdminPreviewGuard'
+import AdminAttendancePage from '../features/admin/pages/AdminAttendancePage'
+import AdminAuditLogsPage from '../features/admin/pages/AdminAuditLogsPage'
+import AdminCalendarPage from '../features/admin/pages/AdminCalendarPage'
+import AdminReportsPage from '../features/admin/pages/AdminReportsPage'
+import ClassManagementPage from '../features/admin/pages/ClassManagementPage'
+import DepartmentManagementPage from '../features/admin/pages/DepartmentManagementPage'
+import FacultyAllocationPage from '../features/admin/pages/FacultyAllocationPage'
+import FacultyManagementPage from '../features/admin/pages/FacultyManagementPage'
+import StudentManagementPage from '../features/admin/pages/StudentManagementPage'
+import SubjectManagementPage from '../features/admin/pages/SubjectManagementPage'
+import TimetableManagementPage from '../features/admin/pages/TimetableManagementPage'
+import UserManagementPage from '../features/admin/pages/UserManagementPage'
 import FacultyDashboardPage from '../features/faculty/FacultyDashboardPage'
 import FacultyAssignmentsPage from '../features/faculty/pages/FacultyAssignmentsPage'
 import FacultyAttendancePage from '../features/faculty/pages/FacultyAttendancePage'
@@ -13,6 +27,7 @@ import StudentCalendarPage from '../features/student/pages/StudentCalendarPage'
 import StudentClassesPage from '../features/student/pages/StudentClassesPage'
 import StudentProfilePage from '../features/student/pages/StudentProfilePage'
 import StudentResultsPage from '../features/student/pages/StudentResultsPage'
+import AdminDashboardLayout from '../layouts/AdminDashboardLayout'
 import FacultyDashboardLayout from '../layouts/FacultyDashboardLayout'
 import StudentDashboardLayout from '../layouts/StudentDashboardLayout'
 
@@ -61,6 +76,36 @@ export default function AppRoutes() {
           <Route path="assignments" element={<FacultyAssignmentsPage />} />
           <Route path="calendar" element={<FacultyCalendarPage />} />
           <Route path="profile" element={<FacultyProfilePage />} />
+        </Route>
+
+        <Route path="/admin" element={<AdminDashboardLayout />}>
+          <Route index element={<AdminDashboardPage />} />
+          <Route path="students" element={<StudentManagementPage />} />
+          <Route path="faculty" element={<FacultyManagementPage />} />
+          <Route path="departments" element={<DepartmentManagementPage />} />
+          <Route path="classes" element={<ClassManagementPage />} />
+          <Route path="subjects" element={<SubjectManagementPage />} />
+          <Route path="allocations" element={<FacultyAllocationPage />} />
+          <Route path="timetable" element={<TimetableManagementPage />} />
+          <Route path="attendance" element={<AdminAttendancePage />} />
+          <Route path="calendar" element={<AdminCalendarPage />} />
+          <Route
+            path="users"
+            element={
+              <AdminPreviewGuard superAdminOnly>
+                <UserManagementPage />
+              </AdminPreviewGuard>
+            }
+          />
+          <Route path="reports" element={<AdminReportsPage />} />
+          <Route
+            path="audit-logs"
+            element={
+              <AdminPreviewGuard superAdminOnly>
+                <AdminAuditLogsPage />
+              </AdminPreviewGuard>
+            }
+          />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />

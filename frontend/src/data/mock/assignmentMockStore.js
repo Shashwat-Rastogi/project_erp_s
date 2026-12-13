@@ -287,6 +287,9 @@ export function evaluateMockSubmission({
   const store = structuredClone(loadStore())
   const assignment = store.assignments.find((a) => a.id === assignmentId)
   if (!assignment) throw new Error('Assignment not found.')
+  if (assignment.evaluationsLocked) {
+    throw new Error('Evaluations for this assignment have already been published and are final.')
+  }
 
   const numericMarks = Number(obtainedMarks)
   if (!Number.isFinite(numericMarks) || numericMarks < 0 || numericMarks > assignment.maxMarks) {
@@ -341,6 +344,17 @@ export function evaluateMockSubmission({
 
 export function togglePublishMockEvaluations(assignmentId, publish) {
   const store = structuredClone(loadStore())
+  const assignment = store.assignments.find((a) => a.id === assignmentId)
+  if (!assignment) throw new Error('Assignment not found.')
+  if (assignment.evaluationsLocked) {
+    throw new Error('Evaluations for this assignment have already been published and are final.')
+  }
+
+  if (publish) {
+    assignment.evaluationsLocked = true
+    assignment.evaluationsPublishedAt = new Date().toISOString()
+  }
+
   store.submissions.forEach((sub) => {
     if (
       sub.assignmentId === assignmentId &&

@@ -27,9 +27,6 @@ export default function FacultySidebar(props) {
       ariaLabel="Faculty navigation"
       portalTitle="Faculty Portal"
       navItems={FACULTY_NAV_ITEMS}
-      devSwitchTarget={
-        import.meta.env.DEV ? { to: '/student', label: 'Switch to Student Portal' } : null
-      }
     />
   )
 }

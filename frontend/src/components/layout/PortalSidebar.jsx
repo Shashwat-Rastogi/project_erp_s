@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { NavLink } from 'react-router'
-import { ArrowLeftRight, Bell, ChevronLeft, ChevronRight, LogOut, Moon, Sun, X } from 'lucide-react'
+import { Bell, ChevronLeft, ChevronRight, LogOut, Moon, Sun, X } from 'lucide-react'
 import { useTheme } from '../../hooks/useTheme'
 
 export default function PortalSidebar({
@@ -13,7 +13,6 @@ export default function PortalSidebar({
   collapsed,
   onToggleCollapse,
   onLogout,
-  devSwitchTarget,
 }) {
   const { theme, toggleTheme } = useTheme()
 
@@ -124,25 +123,6 @@ export default function PortalSidebar({
         </nav>
 
         <div className="space-y-2.5 border-t border-abes-sidebar-border p-3">
-          {import.meta.env.DEV && devSwitchTarget && (
-            <NavLink
-              to={devSwitchTarget.to}
-              onClick={onMobileClose}
-              title={collapsed ? `DEV: ${devSwitchTarget.label}` : undefined}
-              className={`flex items-center gap-2.5 rounded-xl border border-abes-sidebar-border bg-abes-sidebar-brand/80 px-3 py-2 text-xs font-medium text-abes-navy transition-colors hover:bg-abes-sidebar-hover ${
-                collapsed ? 'lg:justify-center lg:px-2' : ''
-              }`}
-            >
-              <ArrowLeftRight className="h-3.5 w-3.5 shrink-0 text-abes-maroon" />
-              <div className={`min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
-                <span className="block text-[10px] font-semibold tracking-wider text-abes-muted uppercase">
-                  DEV Portal Switcher
-                </span>
-                <span className="block truncate">{devSwitchTarget.label}</span>
-              </div>
-            </NavLink>
-          )}
-
           <div
             className={`flex items-center justify-center gap-2.5 ${collapsed ? 'lg:flex-col' : ''}`}
           >

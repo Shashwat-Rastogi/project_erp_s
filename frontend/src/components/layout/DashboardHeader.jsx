@@ -1,9 +1,16 @@
 import { Menu } from 'lucide-react'
+import PortalSwitcher from './PortalSwitcher'
 
 export default function DashboardHeader({ onOpenMobileMenu, sidebarId = 'student-sidebar' }) {
+  const showDevSwitcher = import.meta.env.DEV
+
   return (
-    <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-abes-border bg-abes-surface px-4 lg:hidden">
-      <div className="flex items-center gap-3">
+    <header
+      className={`sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between border-b border-abes-border bg-abes-surface px-4 ${
+        showDevSwitcher ? 'lg:justify-end lg:px-6' : 'lg:hidden'
+      }`}
+    >
+      <div className="flex items-center gap-3 lg:hidden">
         <button
           type="button"
           onClick={onOpenMobileMenu}
@@ -23,6 +30,8 @@ export default function DashboardHeader({ onOpenMobileMenu, sidebarId = 'student
           <span className="text-sm font-semibold text-abes-navy">ABES ERP</span>
         </div>
       </div>
+
+      {showDevSwitcher && <PortalSwitcher />}
     </header>
   )
 }

@@ -5,6 +5,7 @@ import {
   Edit3,
   FileSpreadsheet,
   FileText,
+  Lock,
   Plus,
   Send,
   Trash2,
@@ -15,10 +16,10 @@ import AssignmentFormModal from '../components/AssignmentFormModal'
 import DemoDataBadge from '../components/DemoDataBadge'
 
 const STATUS_BADGE = {
-  pending: 'bg-abes-bg text-abes-muted border border-abes-border',
-  submitted: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300',
-  late: 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300',
-  evaluated: 'bg-abes-maroon/10 text-abes-maroon dark:bg-rose-950/40 dark:text-rose-300',
+  pending: 'text-abes-muted',
+  submitted: 'text-emerald-700 dark:text-emerald-400',
+  late: 'text-amber-700 dark:text-amber-400',
+  evaluated: 'text-abes-maroon dark:text-rose-300',
 }
 
 export default function FacultyAssignmentsPage() {
@@ -139,7 +140,7 @@ export default function FacultyAssignmentsPage() {
     const key = `${row.assignmentId}::${row.rollNumber}`
     return (
       evalDrafts[key] ?? {
-        obtainedMarks: row.obtainedMarks !== null ? String(row.obtainedMarks) : '',
+        obtainedMarks: row.obtainedMarks !== null ? String(row.obtainedMarks) : '0',
         feedback: row.feedback || '',
       }
     )
@@ -344,10 +345,10 @@ export default function FacultyAssignmentsPage() {
                     <h3 className="mt-0.5 text-sm font-semibold text-abes-navy">{asgn.title}</h3>
                   </div>
                   <span
-                    className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                    className={`shrink-0 text-[10px] font-semibold uppercase ${
                       asgn.status === 'published'
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
-                        : 'bg-abes-bg text-abes-muted'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-abes-muted'
                     }`}
                   >
                     {asgn.status}
@@ -417,19 +418,31 @@ export default function FacultyAssignmentsPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  await togglePublishEvaluations(activeAssignment.id, true)
-                  setStatusMessage(
-                    `Published all saved evaluations for "${activeAssignment.title}".`
-                  )
-                }}
-                className="inline-flex items-center gap-1.5 rounded-md bg-abes-navy px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
-              >
-                <Send className="h-3.5 w-3.5" />
-                Publish Evaluations
-              </button>
+              {activeAssignment.evaluationsLocked ? (
+                <div className="inline-flex items-center gap-1.5 rounded-md border border-abes-border bg-abes-surface px-3.5 py-1.5 text-xs font-semibold text-abes-muted">
+                  <Lock className="h-3.5 w-3.5 text-abes-maroon" />
+                  <span>Evaluations Published (Final)</span>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setErrorMessage('')
+                    try {
+                      await togglePublishEvaluations(activeAssignment.id, true)
+                      setStatusMessage(
+                        `Published evaluations for "${activeAssignment.title}". Grades are now final and locked.`
+                      )
+                    } catch (err) {
+                      setErrorMessage(err?.message || 'Unable to publish evaluations.')
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md bg-abes-navy px-3.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  Publish Evaluations
+                </button>
+              )}
             </div>
           </div>
 
@@ -457,6 +470,8 @@ export default function FacultyAssignmentsPage() {
                 ) : (
                   activeRows.map((row) => {
                     const draft = getDraft(row)
+                    const hasSubmission = Boolean(row.submittedAt || row.file)
+                    const isLocked = Boolean(activeAssignment.evaluationsLocked)
                     return (
                       <tr
                         key={`${row.assignmentId}-${row.rollNumber}`}
@@ -492,47 +507,43 @@ export default function FacultyAssignmentsPage() {
                         </td>
                         <td className="px-4 py-3">
                           <input
-                            type="number"
-                            min={0}
-                            max={row.maxMarks}
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            disabled={!hasSubmission || isLocked}
                             value={draft.obtainedMarks}
-                            onChange={(e) => updateDraft(row, 'obtainedMarks', e.target.value)}
+                            onChange={(e) =>
+                              updateDraft(
+                                row,
+                                'obtainedMarks',
+                                e.target.value.replace(/[^0-9]/g, '')
+                              )
+                            }
                             placeholder="0"
                             aria-label={`Marks for ${row.studentName}`}
-                            className="w-16 rounded-md border border-abes-border bg-abes-bg px-2 py-1 text-xs font-semibold text-abes-navy focus:border-abes-maroon focus:outline-none"
+                            className="w-16 rounded-md border border-abes-border bg-abes-bg px-2 py-1 text-center text-xs font-semibold text-abes-navy focus:border-abes-maroon focus:outline-none disabled:cursor-not-allowed disabled:opacity-55"
                           />
                         </td>
                         <td className="px-4 py-3">
                           <input
                             type="text"
+                            disabled={!hasSubmission || isLocked}
                             value={draft.feedback}
                             onChange={(e) => updateDraft(row, 'feedback', e.target.value)}
-                            placeholder="Add feedback..."
+                            placeholder={hasSubmission ? 'Add feedback...' : 'Awaiting upload'}
                             aria-label={`Feedback for ${row.studentName}`}
-                            className="w-44 rounded-md border border-abes-border bg-abes-bg px-2.5 py-1 text-xs text-abes-text focus:border-abes-maroon focus:outline-none"
+                            className="w-44 rounded-md border border-abes-border bg-abes-bg px-2.5 py-1 text-xs text-abes-text focus:border-abes-maroon focus:outline-none disabled:cursor-not-allowed disabled:opacity-55"
                           />
                         </td>
                         <td className="px-6 py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => handleSaveEvaluation(row, row.evaluationPublished)}
-                              className="rounded-md border border-abes-border bg-abes-bg px-2.5 py-1 text-xs font-semibold text-abes-navy hover:bg-abes-border/60"
-                            >
-                              Save
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleSaveEvaluation(row, !row.evaluationPublished)}
-                              className={`rounded-md px-2.5 py-1 text-xs font-semibold ${
-                                row.evaluationPublished
-                                  ? 'bg-emerald-600 text-white hover:opacity-90'
-                                  : 'bg-abes-maroon text-white hover:opacity-90'
-                              }`}
-                            >
-                              {row.evaluationPublished ? 'Published' : 'Publish'}
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            disabled={!hasSubmission || isLocked}
+                            onClick={() => handleSaveEvaluation(row, row.evaluationPublished)}
+                            className="rounded-md border border-abes-border bg-abes-bg px-3 py-1 text-xs font-semibold text-abes-navy transition-colors hover:bg-abes-border/60 disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            Save
+                          </button>
                         </td>
                       </tr>
                     )

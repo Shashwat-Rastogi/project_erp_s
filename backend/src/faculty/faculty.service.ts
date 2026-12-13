@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -414,7 +415,26 @@ export class FacultyService {
       );
     }
 
+    const sessionKey =
+      dto.date && dto.timeSlot ? `${dto.date}:${dto.timeSlot}` : null;
+
     return this.prisma.$transaction(async (tx) => {
+      if (sessionKey) {
+        const duplicate = await tx.auditLog.findFirst({
+          where: {
+            action: 'FACULTY_SESSION_ATTENDANCE_SAVE',
+            resourceId: `${dto.section}:${subject.code}`,
+            metadata: { path: ['sessionKey'], equals: sessionKey },
+          },
+          select: { id: true },
+        });
+        if (duplicate) {
+          throw new ConflictException(
+            `Attendance for ${dto.section} ${subject.code} (${sessionKey}) has already been recorded`,
+          );
+        }
+      }
+
       const updatedRecords = [];
       for (const rec of dto.records) {
         const student = studentByRoll.get(rec.studentRollNumber)!;
@@ -469,6 +489,7 @@ export class FacultyService {
             subjectCode: subject.code,
             date: dto.date ?? null,
             timeSlot: dto.timeSlot ?? null,
+            sessionKey,
             count: updatedRecords.length,
           },
         },

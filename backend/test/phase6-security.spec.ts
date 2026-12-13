@@ -23,6 +23,7 @@ describe('Phase 6 Security: CSRF Origin & Transactional Faculty Isolation', () =
   describe('CsrfOriginGuard', () => {
     const config = {
       getOrThrow: jest.fn().mockReturnValue('http://localhost:5173'),
+      get: jest.fn().mockReturnValue('erp.sid'),
     } as unknown as ConfigService;
     const guard = new CsrfOriginGuard(config);
 
@@ -56,6 +57,40 @@ describe('Phase 6 Security: CSRF Origin & Transactional Faculty Isolation', () =
           createHttpContext('GET', { origin: 'https://other.example' }),
         ),
       ).toBe(true);
+    });
+
+    it('rejects authenticated cookie-based mutations with neither Origin nor Referer', () => {
+      expect(() =>
+        guard.canActivate(
+          createHttpContext('POST', { cookie: 'erp.sid=s%3Aabc.sig' }),
+        ),
+      ).toThrow(ForbiddenException);
+    });
+
+    it('allows authenticated mutations with valid Referer matching FRONTEND_ORIGIN', () => {
+      expect(
+        guard.canActivate(
+          createHttpContext('PATCH', {
+            cookie: 'erp.sid=s%3Aabc.sig',
+            referer: 'http://localhost:5173/faculty/marks',
+          }),
+        ),
+      ).toBe(true);
+    });
+
+    it('rejects mutations with cross-origin Referer', () => {
+      expect(() =>
+        guard.canActivate(
+          createHttpContext('PATCH', {
+            cookie: 'erp.sid=s%3Aabc.sig',
+            referer: 'https://evil.example/form',
+          }),
+        ),
+      ).toThrow(ForbiddenException);
+    });
+
+    it('allows unauthenticated POST without Origin/Referer (non-browser login)', () => {
+      expect(guard.canActivate(createHttpContext('POST', {}))).toBe(true);
     });
   });
 

@@ -416,10 +416,14 @@ export class FacultyService {
     }
 
     const sessionKey =
-      dto.date && dto.timeSlot ? `${dto.date}:${dto.timeSlot}` : null;
+      dto.date && dto.timeSlot
+        ? `${dto.section}:${subject.code}:${dto.date}:${dto.timeSlot}`
+        : null;
 
     return this.prisma.$transaction(async (tx) => {
       if (sessionKey) {
+        // Serialize concurrent submissions for the exact same (section, subject, date, timeSlot)
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${sessionKey}))`;
         const duplicate = await tx.auditLog.findFirst({
           where: {
             action: 'FACULTY_SESSION_ATTENDANCE_SAVE',
@@ -430,7 +434,7 @@ export class FacultyService {
         });
         if (duplicate) {
           throw new ConflictException(
-            `Attendance for ${dto.section} ${subject.code} (${sessionKey}) has already been recorded`,
+            `Attendance for ${dto.section} ${subject.code} (${dto.date} ${dto.timeSlot}) has already been recorded`,
           );
         }
       }

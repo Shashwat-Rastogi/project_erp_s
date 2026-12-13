@@ -6,9 +6,9 @@
 ---
 
 ## 1. Three-Stage Acceptance Status
-- **Deployment Complete (Local Caddy TLS Staging Stack `college_erp_stage`):** **Yes** *(Remote cloud VM deployment pending host provisioning)*
-- **Technical Acceptance Complete (Security, Reliability & Cross-Portal Workflows):** **Yes** *(30–60 min remote soak pending remote VM)*
-- **Institutional Acceptance Complete (Faculty & Management Stakeholder Sign-Off):** **Pending**
+- **Local Technical Acceptance:** **Complete** *(Local Caddy TLS stack `college_erp_stage`, security, reliability & cross-portal workflows)*
+- **Remote Operational Acceptance:** **Pending** *(Cloud VM provisioning, real-domain TLS, 30–60 min soak & remote drills)*
+- **Institutional Acceptance:** **Pending** *(Faculty & Management stakeholder sign-off)*
 
 ---
 
@@ -26,7 +26,7 @@
 - **OWASP ZAP Frontend Baseline (`http://frontend`):** `62 PASS`, `0 FAIL`, `6` low/informational header warnings on `/assets/`.
 - **OWASP ZAP Authenticated API Scan (`openapi.json`, `53` URLs):** `120 PASS`, `0 FAIL`, `1` informational warning (`Unexpected Content-Type [100001]` on SPA fallback).
 - **Cross-Portal Academic Workflows:**
-  - Faculty session attendance (`201`) + duplicate session guard (`409 Conflict`) → Student dashboard attendance incremented `+1`.
+  - Faculty session attendance (`201`) + `pg_advisory_xact_lock` on `(section, subjectCode, date, timeSlot)` verified with genuinely simultaneous duplicate `POST /api/faculty/attendance/session` requests (`statuses: [201, 409]`, Student dashboard incremented `+1` only).
   - Faculty marks update (`200`) → Student dashboard marks updated (`14`).
   - Admin user provisioning (`403` for Faculty, `409` on duplicate email, atomic rollback on profile error), faculty assignment (`201`), and timetable upsert (`200`) → reflected in both Faculty and Student portals.
 - **Backup, Restore & Restart Drills:** `pg_dump -Fc` (`30.0K`) → `pg_restore --clean --if-exists --no-owner` exited `0` (`User` count = `5`); `docker restart backend-1 worker-1` kept `https://localhost/api/health` returning `200`.

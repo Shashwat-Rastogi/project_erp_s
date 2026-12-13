@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import * as argon2 from 'argon2';
 import Redis from 'ioredis';
 import { PrismaService } from '../prisma/prisma.service';
@@ -193,65 +193,77 @@ export class AdminService {
       type: argon2.argon2id,
     });
 
-    return this.prisma.$transaction(async (tx) => {
-      const created = await tx.user.create({
-        data: {
-          email,
-          passwordHash,
-          role: dto.role,
-          isActive: true,
-        },
-        select: {
-          id: true,
-          email: true,
-          role: true,
-          isActive: true,
-          createdAt: true,
-        },
-      });
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: {
+            email,
+            passwordHash,
+            role: dto.role,
+            isActive: true,
+          },
+          select: {
+            id: true,
+            email: true,
+            role: true,
+            isActive: true,
+            createdAt: true,
+          },
+        });
 
-      if (dto.role === Role.STUDENT) {
-        await tx.studentProfile.create({
+        if (dto.role === Role.STUDENT) {
+          await tx.studentProfile.create({
+            data: {
+              userId: created.id,
+              rollNumber: dto.rollNumber!,
+              fullName: dto.fullName,
+              section: dto.section ?? 'CSE-XX',
+              labGroup: dto.labGroup ?? 'G1',
+              electiveCode: dto.electiveCode ?? 'CS-E1',
+              semester: dto.semester ?? 'III',
+              session: dto.session ?? '2026-27',
+              timetableEffectiveFrom: '2026-08-01',
+              classroom: dto.classroom ?? 'AB-101',
+            },
+          });
+        } else if (dto.role === Role.FACULTY) {
+          await tx.facultyProfile.create({
+            data: {
+              userId: created.id,
+              employeeCode: dto.employeeCode!,
+              fullName: dto.fullName,
+              department: dto.department ?? 'Computer Science & Engineering',
+            },
+          });
+        }
+
+        await tx.auditLog.create({
           data: {
-            userId: created.id,
-            rollNumber: dto.rollNumber!,
-            fullName: dto.fullName,
-            section: dto.section ?? 'CSE-XX',
-            labGroup: dto.labGroup ?? 'G1',
-            electiveCode: dto.electiveCode ?? 'CS-E1',
-            semester: dto.semester ?? 'III',
-            session: dto.session ?? '2026-27',
-            timetableEffectiveFrom: '2026-08-01',
-            classroom: dto.classroom ?? 'AB-101',
+            actorUserId: adminUserId,
+            action: 'ADMIN_USER_CREATE',
+            resource: 'User',
+            resourceId: created.id,
+            ipAddress,
+            metadata: {
+              email: created.email,
+              role: created.role,
+            },
           },
         });
-      } else if (dto.role === Role.FACULTY) {
-        await tx.facultyProfile.create({
-          data: {
-            userId: created.id,
-            employeeCode: dto.employeeCode!,
-            fullName: dto.fullName,
-            department: dto.department ?? 'Computer Science & Engineering',
-          },
-        });
+
+        return created;
+      });
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        throw new ConflictException(
+          'A user or profile with the provided identifier already exists',
+        );
       }
-
-      await tx.auditLog.create({
-        data: {
-          actorUserId: adminUserId,
-          action: 'ADMIN_USER_CREATE',
-          resource: 'User',
-          resourceId: created.id,
-          ipAddress,
-          metadata: {
-            email: created.email,
-            role: created.role,
-          },
-        },
-      });
-
-      return created;
-    });
+      throw err;
+    }
   }
 
   async updateUserStatus(

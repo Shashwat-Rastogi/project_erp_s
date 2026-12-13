@@ -1,11 +1,31 @@
 import { ClassType } from '@prisma/client';
-import { IsEnum, IsInt, IsString, Max, Min } from 'class-validator';
+import {
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+
+const VALID_DAYS = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+] as const;
 
 export class UpsertTimetableDto {
   @IsString()
+  @MinLength(1)
+  @MaxLength(32)
   section!: string;
 
-  @IsString()
+  @IsIn(VALID_DAYS)
   dayOfWeek!: string;
 
   @IsInt()
@@ -14,15 +34,23 @@ export class UpsertTimetableDto {
   periodNumber!: number;
 
   @IsString()
+  @MinLength(3)
+  @MaxLength(32)
   timeRange!: string;
 
   @IsString()
+  @MinLength(1)
+  @MaxLength(32)
   subjectCode!: string;
 
   @IsString()
+  @MinLength(1)
+  @MaxLength(120)
   facultyName!: string;
 
   @IsString()
+  @MinLength(1)
+  @MaxLength(32)
   room!: string;
 
   @IsEnum(ClassType)

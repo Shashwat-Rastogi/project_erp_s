@@ -186,16 +186,18 @@ model AuditLog {
 }
 
 model AcademicEvent {
-  id          String   @id @default(cuid())
-  title       String
-  description String?
-  category    String   @default("ACADEMIC")
-  eventDate   DateTime
-  endDate     DateTime?
-  location    String?
-  createdAt   DateTime @default(now())
+  id              String    @id @default(cuid())
+  title           String
+  description     String?
+  category        String    @default("ACADEMIC")
+  eventDate       DateTime
+  endDate         DateTime?
+  location        String?
+  departmentScope String?
+  createdAt       DateTime  @default(now())
 
   @@index([eventDate])
+  @@index([departmentScope, eventDate])
 }
 
 enum OutboxStatus {

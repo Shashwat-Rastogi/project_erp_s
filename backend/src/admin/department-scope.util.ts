@@ -1,5 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Prisma, Role } from '@prisma/client';
 import { SessionUser } from '../common/decorators/current-user.decorator';
 
 const DEPARTMENT_ALIASES: Record<string, string[]> = {
@@ -92,4 +92,37 @@ export function isDepartmentInScope(
       cleanDept.startsWith(`${alias} `) ||
       cleanDept.startsWith(`${alias}-`),
   );
+}
+
+/**
+ * Returns Prisma StudentProfile where filter enforcing department scope via section prefix.
+ */
+export function buildStudentScopeWhere(
+  departmentScope: string,
+): Prisma.StudentProfileWhereInput {
+  const scope = normalizeDepartmentToken(departmentScope);
+  return {
+    OR: [
+      { section: { equals: scope, mode: 'insensitive' } },
+      { section: { startsWith: `${scope}-`, mode: 'insensitive' } },
+      { section: { startsWith: `${scope} `, mode: 'insensitive' } },
+    ],
+  };
+}
+
+/**
+ * Returns Prisma FacultyProfile where filter enforcing department scope via aliases.
+ */
+export function buildFacultyScopeWhere(
+  departmentScope: string,
+): Prisma.FacultyProfileWhereInput {
+  const scope = normalizeDepartmentToken(departmentScope);
+  const aliases = DEPARTMENT_ALIASES[scope] ?? [scope];
+  return {
+    OR: aliases.flatMap((alias) => [
+      { department: { equals: alias, mode: 'insensitive' } },
+      { department: { startsWith: `${alias} `, mode: 'insensitive' } },
+      { department: { startsWith: `${alias}-`, mode: 'insensitive' } },
+    ]),
+  };
 }

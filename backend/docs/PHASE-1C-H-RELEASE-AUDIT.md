@@ -51,8 +51,12 @@
 
 **COLLEGE ERP — INTEGRATED RELEASE CANDIDATE (`v1.1.0-rc1`) READY FOR CLOUD DEPLOYMENT (PHASE 17).**
 
-### Deferred to Phase 17 / Phase 18
-1. Cloud host provisioning, real-domain DNS/Caddy TLS, and production/staging secret injection.
-2. Remote 30–60 minute soak test and authenticated OWASP ZAP scan against the live staging domain.
-3. Coordinated Prisma major upgrade to resolve the 4 documented transitive `high` findings in `DEPENDENCY-AUDIT.md`.
-4. Formal Faculty & Management institutional acceptance sign-off.
+### Deferred to Phase 17 / Phase 18 (Explicit Pre-Cloud Release Gates)
+1. **Backend Prisma Transitive Vulnerabilities (Open Release Register — Not Waived):**
+   - **Exact Advisories & Dependency Paths (`npm audit --omit=dev` -> `4` high):**
+     - `prisma@6.19.3` -> `@prisma/config@6.19.3` -> `deepmerge-ts@7.1.5` (`GHSA-ggr8-5vv4-36mx` / `CVE-2026-40345`, stack exhaustion on recursive object graphs, fixed in `8.0.0`).
+     - `prisma@6.19.3` -> `@prisma/config@6.19.3` -> `effect@3.21.0` (`GHSA-7589-6fvf-x4pw` / `CVE-2026-121707`, ReDoS in `Schema.TemplateLiteral`, fixed in `3.22.1`).
+   - **Exploitability & Remediation Decision:** Application runtime code imports `PrismaClient` (`.prisma/client` / `@prisma/client/runtime`) and does not directly import `@prisma/config`, `deepmerge-ts`, or `effect`, though the packages remain present on disk in `node_modules` and `prisma` CLI executes them during `migrate deploy` / `generate` in the `migrator`/`builder` stages. `npm audit fix` (without `--force`) introduces client/CLI version skew (`prisma@6.12.0` vs `@prisma/client@6.19.3`), so remediation is retained as an **open release gate** pending a coordinated Prisma major upgrade.
+2. **Production-Only Secrets:** Generate fresh production-only credentials (`POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `SESSION_SECRET`, `GRAFANA_ADMIN_PASSWORD`) via `openssl rand -base64 32`; never reuse local/staging/seed credentials.
+3. **Database Operations Against Final 7-Migration Schema:** Verify `prisma migrate deploy`, `backup-postgres.sh`, `restore-postgres.sh`, and rollback procedures against the final 7-migration schema on the target environment before production cutover.
+4. **External & Cloud Acceptance:** Disposable local Compose and local browser/multi-replica tests do **not** prove cloud DNS, real-domain TLS termination, firewall rules, mail delivery, or real institutional network behavior; all must be verified during **Phase 17** (remote staging/cloud deployment) and **Phase 18** (30–60 min remote soak, authenticated ZAP on staging domain, and formal Faculty/Management sign-off).

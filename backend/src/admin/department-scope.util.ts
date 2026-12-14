@@ -12,11 +12,21 @@ const DEPARTMENT_ALIASES: Record<string, string[]> = {
   AIML: ['AIML', 'AI & ML', 'ARTIFICIAL INTELLIGENCE'],
 };
 
+const DEPARTMENT_SCOPE_PATTERN = /^[A-Z0-9_-]{2,32}$/;
+
 /**
  * Normalizes a department code or full name into a trimmed uppercase token.
  */
 export function normalizeDepartmentToken(value?: string | null): string {
   return (value ?? '').trim().toUpperCase();
+}
+
+/**
+ * Validates that a departmentScope token is well-formed (2-32 chars, A-Z/0-9/_/-).
+ */
+export function isValidDepartmentScope(scope?: string | null): boolean {
+  const normalized = normalizeDepartmentToken(scope);
+  return DEPARTMENT_SCOPE_PATTERN.test(normalized);
 }
 
 /**
@@ -29,9 +39,9 @@ export function requireDepartmentScope(actor?: SessionUser): string | null {
   }
 
   const scope = normalizeDepartmentToken(actor.departmentScope);
-  if (!scope) {
+  if (!scope || !DEPARTMENT_SCOPE_PATTERN.test(scope)) {
     throw new ForbiddenException(
-      'Department scope is not configured for this administrator',
+      'Department scope is missing or malformed for this administrator',
     );
   }
 

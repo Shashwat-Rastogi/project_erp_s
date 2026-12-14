@@ -54,7 +54,7 @@ export class AdminController {
     @Body() dto: CreateUserDto,
     @Req() req: Request,
   ) {
-    return this.adminService.createUser(user.userId, dto, req.ip);
+    return this.adminService.createUser(user, dto, req.ip);
   }
 
   @Patch('users/:id/status')
@@ -65,7 +65,7 @@ export class AdminController {
     @Body() dto: UpdateUserStatusDto,
     @Req() req: Request,
   ) {
-    return this.adminService.updateUserStatus(user.userId, id, dto, req.ip);
+    return this.adminService.updateUserStatus(user, id, dto, req.ip);
   }
 
   @Post('faculty-assignments')

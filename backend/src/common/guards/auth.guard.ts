@@ -7,6 +7,9 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
+import {
+  isValidDepartmentScope,
+} from '../../admin/department-scope.util';
 import { PrismaService } from '../../prisma/prisma.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
@@ -50,10 +53,10 @@ export class AuthGuard implements CanActivate {
 
     if (
       dbUser.role === Role.DEPARTMENT_ADMIN &&
-      !dbUser.departmentScope?.trim()
+      !isValidDepartmentScope(dbUser.departmentScope)
     ) {
       throw new ForbiddenException(
-        'Department scope is not configured for this administrator',
+        'Department scope is missing or malformed for this administrator',
       );
     }
 

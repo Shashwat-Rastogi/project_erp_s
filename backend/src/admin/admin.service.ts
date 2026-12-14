@@ -16,6 +16,7 @@ import { REDIS_CLIENT } from '../redis/redis.module';
 import {
   isDepartmentInScope,
   isSectionInDepartmentScope,
+  isValidDepartmentScope,
   normalizeDepartmentToken,
   requireDepartmentScope,
 } from './department-scope.util';
@@ -324,10 +325,23 @@ export class AdminService {
   }
 
   async createUser(
-    adminUserId: string,
+    actorOrAdminUserId: SessionUser | string,
     dto: CreateUserDto,
     ipAddress?: string,
   ) {
+    const actor =
+      typeof actorOrAdminUserId === 'string' ? undefined : actorOrAdminUserId;
+    const adminUserId =
+      typeof actorOrAdminUserId === 'string'
+        ? actorOrAdminUserId
+        : actorOrAdminUserId.userId;
+
+    if (actor && actor.role === Role.DEPARTMENT_ADMIN) {
+      throw new ForbiddenException(
+        'Department administrators cannot provision or elevate user accounts',
+      );
+    }
+
     const email = dto.email.trim().toLowerCase();
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) {
@@ -346,9 +360,12 @@ export class AdminService {
       dto.role === Role.DEPARTMENT_ADMIN
         ? normalizeDepartmentToken(dto.departmentScope)
         : null;
-    if (dto.role === Role.DEPARTMENT_ADMIN && !departmentScope) {
+    if (
+      dto.role === Role.DEPARTMENT_ADMIN &&
+      (!departmentScope || !isValidDepartmentScope(departmentScope))
+    ) {
       throw new BadRequestException(
-        'departmentScope is required for DEPARTMENT_ADMIN users',
+        'Valid departmentScope (2-32 alphanumeric/underscore/hyphen chars) is required for DEPARTMENT_ADMIN users',
       );
     }
 
@@ -433,11 +450,24 @@ export class AdminService {
   }
 
   async updateUserStatus(
-    adminUserId: string,
+    actorOrAdminUserId: SessionUser | string,
     targetUserId: string,
     dto: UpdateUserStatusDto,
     ipAddress?: string,
   ) {
+    const actor =
+      typeof actorOrAdminUserId === 'string' ? undefined : actorOrAdminUserId;
+    const adminUserId =
+      typeof actorOrAdminUserId === 'string'
+        ? actorOrAdminUserId
+        : actorOrAdminUserId.userId;
+
+    if (actor && actor.role === Role.DEPARTMENT_ADMIN) {
+      throw new ForbiddenException(
+        'Department administrators cannot modify user account status',
+      );
+    }
+
     if (targetUserId === adminUserId && !dto.isActive) {
       throw new BadRequestException('Cannot deactivate your own admin account');
     }

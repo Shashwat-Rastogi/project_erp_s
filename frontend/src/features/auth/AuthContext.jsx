@@ -34,6 +34,14 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
+  useEffect(() => {
+    const handleExpired = () => {
+      setUser(null)
+    }
+    window.addEventListener('abes-auth-expired', handleExpired)
+    return () => window.removeEventListener('abes-auth-expired', handleExpired)
+  }, [])
+
   const login = useCallback(async (email, password) => {
     const loggedInUser = await loginRequest(email, password)
     setUser(loggedInUser)

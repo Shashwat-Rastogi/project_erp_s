@@ -3,7 +3,9 @@ import { Navigate, useLocation, useNavigate } from 'react-router'
 import { useAuth } from './useAuth'
 
 const ROLE_HOME_ROUTES = {
-  ADMIN: '/management',
+  ADMIN: '/admin',
+  SUPER_ADMIN: '/admin',
+  DEPARTMENT_ADMIN: '/admin',
   FACULTY: '/faculty',
   STUDENT: '/student',
 }
@@ -16,7 +18,10 @@ function getAuthorizedRedirect(role, fromPath) {
   if (!fromPath || typeof fromPath !== 'string') {
     return defaultRoute
   }
-  if (role === 'ADMIN' && fromPath.startsWith('/management')) {
+  if (
+    (role === 'ADMIN' || role === 'SUPER_ADMIN' || role === 'DEPARTMENT_ADMIN') &&
+    fromPath.startsWith('/admin')
+  ) {
     return fromPath
   }
   if (role === 'FACULTY' && fromPath.startsWith('/faculty')) {

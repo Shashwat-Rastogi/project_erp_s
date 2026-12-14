@@ -2,7 +2,9 @@ import { Link, Navigate, useLocation } from 'react-router'
 import { useAuth } from './useAuth'
 
 const ROLE_HOME_ROUTES = {
-  ADMIN: '/management',
+  ADMIN: '/admin',
+  SUPER_ADMIN: '/admin',
+  DEPARTMENT_ADMIN: '/admin',
   FACULTY: '/faculty',
   STUDENT: '/student',
 }

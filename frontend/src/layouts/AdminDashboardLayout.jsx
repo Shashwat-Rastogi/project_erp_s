@@ -4,6 +4,7 @@ import AdminSidebar from '../components/layout/AdminSidebar'
 import DashboardHeader from '../components/layout/DashboardHeader'
 import AdminRoleSwitcherBanner from '../features/admin/components/AdminRoleSwitcherBanner'
 import { useAdminData } from '../hooks/useAdminData'
+import { isAdminLocalMockMode } from '../services/adminService'
 
 export default function AdminDashboardLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -25,7 +26,7 @@ export default function AdminDashboardLayout() {
 
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="mx-auto max-w-7xl">
-            {import.meta.env.DEV && (
+            {isAdminLocalMockMode() && (
               <AdminRoleSwitcherBanner previewRole={previewRole} onSwitchRole={switchPreviewRole} />
             )}
             <Outlet />

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -8,9 +9,16 @@ import {
 import { Prisma, Role } from '@prisma/client';
 import * as argon2 from 'argon2';
 import Redis from 'ioredis';
+import { SessionUser } from '../common/decorators/current-user.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { CacheService } from '../redis/cache.service';
 import { REDIS_CLIENT } from '../redis/redis.module';
+import {
+  isDepartmentInScope,
+  isSectionInDepartmentScope,
+  normalizeDepartmentToken,
+  requireDepartmentScope,
+} from './department-scope.util';
 import { AssignFacultyDto } from './dto/assign-faculty.dto';
 import { CreateUserDto } from './dto/create-user.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
@@ -91,6 +99,7 @@ export class AdminService {
           id: true,
           email: true,
           role: true,
+          departmentScope: true,
           isActive: true,
           createdAt: true,
           studentProfile: {
@@ -107,8 +116,15 @@ export class AdminService {
     return { users, total, page, limit };
   }
 
-  async listFacultyAssignments(section?: string) {
+  async listFacultyAssignments(section?: string, actor?: SessionUser) {
+    const scope = requireDepartmentScope(actor);
     const cleanSection = section?.trim();
+    if (scope && cleanSection && !isSectionInDepartmentScope(cleanSection, scope)) {
+      throw new ForbiddenException(
+        `Section ${cleanSection} is outside your ${scope} department scope`,
+      );
+    }
+
     const assignments = await this.prisma.facultyAssignment.findMany({
       where: cleanSection ? { section: cleanSection.slice(0, 32) } : undefined,
       orderBy: [{ section: 'asc' }, { subject: { code: 'asc' } }],
@@ -122,8 +138,16 @@ export class AdminService {
       },
     });
 
+    const scopedAssignments = scope
+      ? assignments.filter(
+          (a) =>
+            isSectionInDepartmentScope(a.section, scope) &&
+            isDepartmentInScope(a.faculty.department, scope),
+        )
+      : assignments;
+
     return {
-      assignments: assignments.map((a) => ({
+      assignments: scopedAssignments.map((a) => ({
         id: a.id,
         section: a.section,
         employeeCode: a.faculty.employeeCode,
@@ -136,15 +160,35 @@ export class AdminService {
   }
 
   async assignFaculty(
-    adminUserId: string,
+    actorOrAdminUserId: SessionUser | string,
     dto: AssignFacultyDto,
     ipAddress?: string,
   ) {
+    const actor =
+      typeof actorOrAdminUserId === 'string' ? undefined : actorOrAdminUserId;
+    const adminUserId =
+      typeof actorOrAdminUserId === 'string'
+        ? actorOrAdminUserId
+        : actorOrAdminUserId.userId;
+    const scope = requireDepartmentScope(actor);
+
+    if (scope && !isSectionInDepartmentScope(dto.section, scope)) {
+      throw new ForbiddenException(
+        `Section ${dto.section} is outside your ${scope} department scope`,
+      );
+    }
+
     const faculty = await this.prisma.facultyProfile.findUnique({
       where: { employeeCode: dto.employeeCode },
     });
     if (!faculty) {
       throw new NotFoundException(`Faculty ${dto.employeeCode} not found`);
+    }
+
+    if (scope && !isDepartmentInScope(faculty.department, scope)) {
+      throw new ForbiddenException(
+        `Faculty ${dto.employeeCode} (${faculty.department}) is outside your ${scope} department scope`,
+      );
     }
 
     const subject = await this.prisma.subject.findUnique({
@@ -191,10 +235,24 @@ export class AdminService {
   }
 
   async upsertTimetableSlot(
-    adminUserId: string,
+    actorOrAdminUserId: SessionUser | string,
     dto: UpsertTimetableDto,
     ipAddress?: string,
   ) {
+    const actor =
+      typeof actorOrAdminUserId === 'string' ? undefined : actorOrAdminUserId;
+    const adminUserId =
+      typeof actorOrAdminUserId === 'string'
+        ? actorOrAdminUserId
+        : actorOrAdminUserId.userId;
+    const scope = requireDepartmentScope(actor);
+
+    if (scope && !isSectionInDepartmentScope(dto.section, scope)) {
+      throw new ForbiddenException(
+        `Section ${dto.section} is outside your ${scope} department scope`,
+      );
+    }
+
     const subject = await this.prisma.subject.findUnique({
       where: { code: dto.subjectCode },
     });
@@ -284,6 +342,15 @@ export class AdminService {
         'employeeCode is required for FACULTY users',
       );
     }
+    const departmentScope =
+      dto.role === Role.DEPARTMENT_ADMIN
+        ? normalizeDepartmentToken(dto.departmentScope)
+        : null;
+    if (dto.role === Role.DEPARTMENT_ADMIN && !departmentScope) {
+      throw new BadRequestException(
+        'departmentScope is required for DEPARTMENT_ADMIN users',
+      );
+    }
 
     const passwordHash = await argon2.hash(dto.password, {
       type: argon2.argon2id,
@@ -296,12 +363,14 @@ export class AdminService {
             email,
             passwordHash,
             role: dto.role,
+            departmentScope,
             isActive: true,
           },
           select: {
             id: true,
             email: true,
             role: true,
+            departmentScope: true,
             isActive: true,
             createdAt: true,
           },
@@ -343,6 +412,7 @@ export class AdminService {
             metadata: {
               email: created.email,
               role: created.role,
+              departmentScope: created.departmentScope,
             },
           },
         });

@@ -69,4 +69,9 @@ export class CreateUserDto {
   @IsString()
   @MaxLength(120)
   department?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(32)
+  departmentScope?: string;
 }

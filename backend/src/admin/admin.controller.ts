@@ -14,11 +14,12 @@ import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import { UpsertTimetableDto } from './dto/upsert-timetable.dto';
 
 @Controller('admin')
-@Roles(Role.ADMIN)
+@Roles(Role.ADMIN, Role.SUPER_ADMIN, Role.DEPARTMENT_ADMIN)
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
   @Get('audit-logs')
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
   getAuditLogs(
     @Query('limit') limit?: string,
     @Query('action') action?: string,
@@ -33,16 +34,21 @@ export class AdminController {
   }
 
   @Get('users')
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
   listUsers(@Query() query: ListUsersQueryDto) {
     return this.adminService.listUsers(query);
   }
 
   @Get('faculty-assignments')
-  listFacultyAssignments(@Query('section') section?: string) {
-    return this.adminService.listFacultyAssignments(section);
+  listFacultyAssignments(
+    @CurrentUser() user: SessionUser,
+    @Query('section') section?: string,
+  ) {
+    return this.adminService.listFacultyAssignments(section, user);
   }
 
   @Post('users')
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
   createUser(
     @CurrentUser() user: SessionUser,
     @Body() dto: CreateUserDto,
@@ -52,6 +58,7 @@ export class AdminController {
   }
 
   @Patch('users/:id/status')
+  @Roles(Role.ADMIN, Role.SUPER_ADMIN)
   updateUserStatus(
     @CurrentUser() user: SessionUser,
     @Param('id') id: string,
@@ -67,7 +74,7 @@ export class AdminController {
     @Body() dto: AssignFacultyDto,
     @Req() req: Request,
   ) {
-    return this.adminService.assignFaculty(user.userId, dto, req.ip);
+    return this.adminService.assignFaculty(user, dto, req.ip);
   }
 
   @Put('timetable')
@@ -76,6 +83,6 @@ export class AdminController {
     @Body() dto: UpsertTimetableDto,
     @Req() req: Request,
   ) {
-    return this.adminService.upsertTimetableSlot(user.userId, dto, req.ip);
+    return this.adminService.upsertTimetableSlot(user, dto, req.ip);
   }
 }

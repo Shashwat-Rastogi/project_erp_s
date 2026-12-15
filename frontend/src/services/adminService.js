@@ -733,7 +733,16 @@ export async function getAdminUsers(filters = {}) {
     return mockStore.getMockAdminUsers(filters)
   }
   const response = await apiClient.get('/admin/users', { params: filters })
-  return response.data?.users || []
+  return (response.data?.users || []).map((u) => ({
+    ...u,
+    displayName: u.studentProfile?.fullName || u.facultyProfile?.fullName || u.email,
+    departmentScope: u.departmentScope ?? null,
+    linkedLabel: u.studentProfile
+      ? `${u.studentProfile.rollNumber} (${u.studentProfile.section})`
+      : u.facultyProfile
+        ? `${u.facultyProfile.employeeCode} (${u.facultyProfile.department})`
+        : null,
+  }))
 }
 
 export async function getAdminUserById(id) {

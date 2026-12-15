@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CheckCircle2, Edit3, Plus, Power, Shield, ShieldCheck, Users } from 'lucide-react'
 import { useAdminData } from '../../../hooks/useAdminData'
+import { isAdminLocalMockMode } from '../../../services/adminService'
 import AdminDataTable from '../components/AdminDataTable'
 import AdminFilterBar from '../components/AdminFilterBar'
 import AdminPageHeader from '../components/AdminPageHeader'
@@ -23,6 +24,7 @@ export default function UserManagementPage() {
     setAdminUserStatus,
   } = useAdminData()
 
+  const isLocalMock = isAdminLocalMockMode()
   const departmentCode = data?.identity?.departmentCode || 'ALL'
 
   const [search, setSearch] = useState('')
@@ -75,7 +77,11 @@ export default function UserManagementPage() {
         text: `User "${confirmTarget.displayName}" ${confirmTarget.isActive ? 'deactivated' : 'activated'}.`,
       })
     } catch (err) {
-      setFeedback({ type: 'error', text: err?.message || 'Unable to update user status.' })
+      const msg = err?.response?.data?.message
+      setFeedback({
+        type: 'error',
+        text: (Array.isArray(msg) ? msg.join(' • ') : msg) || err?.message || 'Unable to update user status.',
+      })
       setConfirmTarget(null)
     } finally {
       setBusy(false)
@@ -107,19 +113,20 @@ export default function UserManagementPage() {
         const dept = row.departmentId ? deptMap.get(row.departmentId) : null
         const fac = row.linkedFacultyId ? facultyMap.get(row.linkedFacultyId) : null
         const stu = row.linkedStudentId ? studentMap.get(row.linkedStudentId) : null
+        const scopeLabel = dept
+          ? `${dept.code} — ${dept.name}`
+          : row.departmentScope
+            ? `${row.departmentScope} Department`
+            : 'College-Wide'
+        const linkedText = fac
+          ? `${fac.employeeCode} (${fac.fullName})`
+          : stu
+            ? `${stu.rollNumber} (${stu.fullName})`
+            : row.linkedLabel
         return (
           <div>
-            <p className="text-xs font-medium text-abes-navy">
-              {dept ? `${dept.code} — ${dept.name}` : 'College-Wide'}
-            </p>
-            {(fac || stu) && (
-              <p className="text-[11px] text-abes-muted">
-                Linked:{' '}
-                {fac
-                  ? `${fac.employeeCode} (${fac.fullName})`
-                  : `${stu.rollNumber} (${stu.fullName})`}
-              </p>
-            )}
+            <p className="text-xs font-medium text-abes-navy">{scopeLabel}</p>
+            {linkedText && <p className="text-[11px] text-abes-muted">Linked: {linkedText}</p>}
           </div>
         )
       },
@@ -135,17 +142,19 @@ export default function UserManagementPage() {
       align: 'right',
       render: (row) => (
         <div className="flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              setUserModal({ mode: 'edit', user: row })
-            }}
-            className="inline-flex items-center gap-1 rounded-md border border-abes-border bg-abes-bg px-2.5 py-1 text-xs font-medium text-abes-navy hover:border-abes-maroon"
-          >
-            <Edit3 className="h-3.5 w-3.5" />
-            Edit
-          </button>
+          {isLocalMock && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                setUserModal({ mode: 'edit', user: row })
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-abes-border bg-abes-bg px-2.5 py-1 text-xs font-medium text-abes-navy hover:border-abes-maroon"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              Edit
+            </button>
+          )}
           <button
             type="button"
             onClick={(e) => {
@@ -163,7 +172,7 @@ export default function UserManagementPage() {
   ]
 
   const summaryCards = [
-    { label: 'Total Synthetic Users', value: adminUsers.length, icon: Users },
+    { label: isLocalMock ? 'Total Synthetic Users' : 'Total Users', value: adminUsers.length, icon: Users },
     {
       label: 'Active Users',
       value: adminUsers.filter((u) => u.isActive).length,
@@ -185,7 +194,11 @@ export default function UserManagementPage() {
     <div className="space-y-6">
       <AdminPageHeader
         title="User & Access Management"
-        description="Super Admin-only synthetic access directory. Distinct from live authentication credentials and backend session provisioning."
+        description={
+          isLocalMock
+            ? 'Super Admin-only synthetic access directory. Distinct from live authentication credentials and backend session provisioning.'
+            : 'Super Admin-only account directory and provisioning. All creations and status updates are audited.'
+        }
         icon={Shield}
         previewRole={previewRole}
         departmentCode={departmentCode}
@@ -196,7 +209,7 @@ export default function UserManagementPage() {
             className="inline-flex items-center gap-1.5 rounded-md bg-abes-maroon px-3.5 py-2 text-xs font-semibold text-white hover:bg-abes-maroon/90"
           >
             <Plus className="h-4 w-4" />
-            Add Synthetic User
+            {isLocalMock ? 'Add Synthetic User' : 'Create User'}
           </button>
         }
       />
@@ -246,6 +259,7 @@ export default function UserManagementPage() {
             options: [
               { value: 'ALL', label: 'All Roles' },
               { value: 'SUPER_ADMIN', label: 'SUPER_ADMIN' },
+              { value: 'ADMIN', label: 'ADMIN' },
               { value: 'DEPARTMENT_ADMIN', label: 'DEPARTMENT_ADMIN' },
               { value: 'FACULTY', label: 'FACULTY' },
               { value: 'STUDENT', label: 'STUDENT' },
@@ -281,7 +295,11 @@ export default function UserManagementPage() {
         selectedRowId={selectedUser?.id}
         onRowClick={(row) => setSelectedUserId(row.id)}
         loading={loading}
-        emptyMessage="No synthetic user records match the active filters."
+        emptyMessage={
+          isLocalMock
+            ? 'No synthetic user records match the active filters.'
+            : 'No user accounts match the active filters.'
+        }
       />
 
       {selectedUser && (
@@ -302,7 +320,9 @@ export default function UserManagementPage() {
                 {selectedUser.role}
                 {selectedUser.departmentId
                   ? ` (${deptMap.get(selectedUser.departmentId)?.code || selectedUser.departmentId})`
-                  : ' (College-Wide)'}
+                  : selectedUser.departmentScope
+                    ? ` (${selectedUser.departmentScope})`
+                    : ' (College-Wide)'}
               </dd>
             </div>
           </dl>
@@ -320,10 +340,16 @@ export default function UserManagementPage() {
           onSubmit={async (payload) => {
             if (userModal.mode === 'edit' && userModal.user) {
               await updateAdminUser(userModal.user.id, payload)
-              setFeedback({ type: 'success', text: 'Synthetic user record updated.' })
+              setFeedback({
+                type: 'success',
+                text: isLocalMock ? 'Synthetic user record updated.' : 'User account updated.',
+              })
             } else {
               await createAdminUser(payload)
-              setFeedback({ type: 'success', text: 'Synthetic user record created.' })
+              setFeedback({
+                type: 'success',
+                text: isLocalMock ? 'Synthetic user record created.' : 'User account created.',
+              })
             }
           }}
         />
@@ -334,8 +360,12 @@ export default function UserManagementPage() {
           title={confirmTarget.isActive ? 'Deactivate User Record' : 'Activate User Record'}
           message={
             confirmTarget.isActive
-              ? 'Deactivating revokes synthetic access in this directory while preserving linked records.'
-              : 'Reactivating restores synthetic access for this directory entry.'
+              ? isLocalMock
+                ? 'Deactivating revokes synthetic access in this directory while preserving linked records.'
+                : 'Deactivating immediately revokes active sessions and blocks sign-in while preserving records.'
+              : isLocalMock
+                ? 'Reactivating restores synthetic access for this directory entry.'
+                : 'Reactivating allows this user to sign in again.'
           }
           detail={`${confirmTarget.displayName} (${confirmTarget.role})`}
           confirmLabel={confirmTarget.isActive ? 'Deactivate' : 'Activate'}
